@@ -10,6 +10,11 @@
 #include "Fl_Progress.H"
 #include "Fl_Window.H"
 #include "fl_message.H"
+#include "Fl_Multiline_Input.H"
+#include "Fl_Round_Button.H"
+#include "Fl_Toggle_Button.H"
+#include "Fl_Scroll.H"
+#include "Fl_Tabs.H"
 
 // ===================== 自定义FlatButton基础实现 =====================
 FlatButton::FlatButton(int x, int y, int w, int h, const char* label,KButtonType type)
@@ -162,7 +167,7 @@ Fl_Box* KCreateText(int x, int y, int w, int h, const char* label) {
 Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label) {
     Fl_Group* panel = new Fl_Group(x, y, w, h, label);
     panel->box(FL_FLAT_BOX);
-    panel->color(COLOR_BACKGROUND);
+    panel->color(COLOR_BACKGROUND); // 面板统一背景色
     panel->labelcolor(COLOR_TEXT);
     panel->labelfont(FL_HELVETICA);
     panel->labelsize(12);
@@ -182,6 +187,25 @@ Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label) {
     return choice;
 }
 
+void KChoiceSetItems(Fl_Choice* choice, const std::vector<std::string>& items, int selected) {
+    if (!choice) {
+        return;
+    }
+    choice->clear();
+    for (const auto& item : items) {
+        choice->add(item.c_str());
+    }
+    if (!items.empty()) {
+        if (selected < 0) {
+            selected = 0;
+        }
+        if (selected >= (int)items.size()) {
+            selected = (int)items.size() - 1;
+        }
+        choice->value(selected);
+    }
+}
+
 Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label) {
     Fl_Output* output = new Fl_Output(x, y, w, h, label);
     output->box(FL_BORDER_BOX);
@@ -195,6 +219,7 @@ Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label) {
 }
 
 Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label) {
+    // 进度条统一样式
     Fl_Progress* progress = new Fl_Progress(x, y, w, h, label);
     progress->box(FL_BORDER_BOX);
     progress->color(FL_WHITE);
@@ -204,6 +229,51 @@ Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label) {
     progress->minimum(0);
     progress->maximum(100);
     return progress;
+}
+
+// 单选按钮工厂
+Fl_Round_Button* KCreateRadioButton(int x, int y, int w, int h, const char* label) {
+    Fl_Round_Button* radio = new Fl_Round_Button(x, y, w, h, label);
+    radio->box(FL_FLAT_BOX);
+    radio->color(COLOR_WINDOW_BG);
+    radio->labelcolor(COLOR_TEXT);
+    radio->labelfont(FL_HELVETICA);
+    radio->labelsize(12);
+    return radio;
+}
+
+// 切换按钮工厂
+Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* label) {
+    Fl_Toggle_Button* toggle = new Fl_Toggle_Button(x, y, w, h, label);
+    toggle->box(FL_BORDER_BOX);
+    toggle->color(FL_WHITE);
+    toggle->selection_color(COLOR_PRIMARY_LIGHT);
+    toggle->labelcolor(COLOR_TEXT);
+    toggle->labelfont(FL_HELVETICA);
+    toggle->labelsize(12);
+    return toggle;
+}
+
+// 滚动容器工厂
+Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label) {
+    Fl_Scroll* scroll = new Fl_Scroll(x, y, w, h, label);
+    scroll->box(FL_FLAT_BOX);
+    scroll->color(COLOR_WINDOW_BG);
+    scroll->labelcolor(COLOR_TEXT);
+    scroll->labelfont(FL_HELVETICA);
+    scroll->labelsize(12);
+    return scroll;
+}
+
+// 标签页容器工厂
+Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label) {
+    Fl_Tabs* tabs = new Fl_Tabs(x, y, w, h, label);
+    tabs->box(FL_FLAT_BOX);
+    tabs->color(COLOR_WINDOW_BG);
+    tabs->labelcolor(COLOR_TEXT);
+    tabs->labelfont(FL_HELVETICA);
+    tabs->labelsize(12);
+    return tabs;
 }
 
 static void CloseMessageCallback(Fl_Widget* widget, void* data) {
@@ -238,6 +308,7 @@ void KShowMessage(const char* title, const char* message) {
 // ===================== 全局样式初始化 =====================
 void InitFlatThemeGlobal() {
     // 全局字体与基本颜色
+    // 注意：颜色统一从 KswordStyle.h 的颜色常量读取
     Fl::set_font(FL_HELVETICA, "Microsoft YaHei");
     Fl::set_font(FL_HELVETICA_BOLD, "Microsoft YaHei");
     fl_font(FL_HELVETICA, 12);
@@ -245,12 +316,12 @@ void InitFlatThemeGlobal() {
 }
 
 void SetWindowStyle(Fl_Window* win) {
-
-    win->color(FL_WHITE);
+    // 窗口背景统一为面板背景色，避免纯白刺眼
+    win->color(COLOR_WINDOW_BG);
     win->labelcolor(COLOR_TEXT);
     // 全局背景兜底（父窗口可能为空）
     if (win->parent()) {
-        win->parent()->color(FL_WHITE);
+        win->parent()->color(COLOR_WINDOW_BG);
     }
 }
 
@@ -416,4 +487,103 @@ FlatTable* KCreateTable(int x, int y, int w, int h, const char* label) {
     table->labelfont(FL_HELVETICA);
     table->labelsize(12);
     return table;
+}
+
+FlatTextBox::FlatTextBox(int x, int y, int w, int h, const char* label)
+    : Fl_Multiline_Input(x, y, w, h, label) {
+    this->box(FL_BORDER_BOX);
+    this->color(FL_WHITE);
+    this->textcolor(COLOR_TEXT);
+    this->selection_color(COLOR_PRIMARY_LIGHT);
+    this->labelfont(FL_HELVETICA);
+    this->labelsize(12);
+    this->textfont(FL_HELVETICA);
+    this->textsize(12);
+}
+
+void FlatTextBox::clear_current_line() {
+    const char* raw = this->value();
+    if (!raw) {
+        return;
+    }
+    std::string text = raw;
+    int pos = this->insert_position();
+    if (pos < 0) {
+        pos = 0;
+    }
+    if (pos > (int)text.size()) {
+        pos = (int)text.size();
+    }
+    int line_start = text.rfind('\n', pos > 0 ? pos - 1 : 0);
+    if (line_start == (int)std::string::npos) {
+        line_start = 0;
+    }
+    else {
+        line_start += 1;
+    }
+    int line_end = text.find('\n', pos);
+    if (line_end == (int)std::string::npos) {
+        line_end = (int)text.size();
+    }
+    if (line_end > line_start) {
+        text.erase(line_start, line_end - line_start);
+        this->value(text.c_str());
+        this->insert_position(line_start);
+    }
+}
+
+void FlatTextBox::clear_previous_line() {
+    const char* raw = this->value();
+    if (!raw) {
+        return;
+    }
+    std::string text = raw;
+    int pos = this->insert_position();
+    if (pos < 0) {
+        pos = 0;
+    }
+    if (pos > (int)text.size()) {
+        pos = (int)text.size();
+    }
+    int current_start = text.rfind('\n', pos > 0 ? pos - 1 : 0);
+    if (current_start == (int)std::string::npos) {
+        return;
+    }
+    int prev_end = current_start;
+    if (prev_end <= 0) {
+        return;
+    }
+    int prev_start = text.rfind('\n', prev_end - 1);
+    if (prev_start == (int)std::string::npos) {
+        prev_start = 0;
+    }
+    else {
+        prev_start += 1;
+    }
+    if (prev_end > prev_start) {
+        text.erase(prev_start, prev_end - prev_start);
+        this->value(text.c_str());
+        this->insert_position(prev_start);
+    }
+}
+
+void FlatTextBox::clear_all() {
+    this->value("");
+    this->insert_position(0);
+}
+
+void FlatTextBox::append_text(const char* text) {
+    if (!text) {
+        return;
+    }
+    const char* raw = this->value();
+    std::string content = raw ? raw : "";
+    content += text;
+    this->value(content.c_str());
+    this->insert_position((int)content.size());
+}
+
+FlatTextBox* KCreateTextBox(int x, int y, int w, int h, const char* label) {
+    FlatTextBox* box = new FlatTextBox(x, y, w, h, label);
+    return box;
 }

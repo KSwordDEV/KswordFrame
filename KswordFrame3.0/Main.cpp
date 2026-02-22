@@ -42,6 +42,35 @@ void OnCheckBoxToggle(Fl_Widget* widget, void* data) {
     std::cout << "=================" << std::endl;
 }
 
+// 文本框操作按钮回调
+void OnTextClearLine(Fl_Widget* widget, void* data) {
+    FlatTextBox* box = static_cast<FlatTextBox*>(data);
+    if (box) {
+        box->clear_current_line();
+    }
+}
+
+void OnTextClearPrevLine(Fl_Widget* widget, void* data) {
+    FlatTextBox* box = static_cast<FlatTextBox*>(data);
+    if (box) {
+        box->clear_previous_line();
+    }
+}
+
+void OnTextClearAll(Fl_Widget* widget, void* data) {
+    FlatTextBox* box = static_cast<FlatTextBox*>(data);
+    if (box) {
+        box->clear_all();
+    }
+}
+
+void OnTextAppend(Fl_Widget* widget, void* data) {
+    FlatTextBox* box = static_cast<FlatTextBox*>(data);
+    if (box) {
+        box->append_text("追加内容\n");
+    }
+}
+
 // GUI初始化函数（所有组件都在这里创建）
 void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     // ========== 1. 静态文本（标题） ==========
@@ -74,10 +103,7 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     Fl_Group* panel = KCreatePanel(20, 240, 340, 120, "面板");
     panel->begin();
     Fl_Choice* choice = KCreateChoice(30, 270, 200, 28, "下拉框：");
-    choice->add("选项 A");
-    choice->add("选项 B");
-    choice->add("选项 C");
-    choice->value(0);
+    KChoiceSetItems(choice, { "选项 A", "选项 B", "选项 C", "选项 D" }, 0);
 
     Fl_Output* output = KCreateOutput(30, 310, 200, 28, "只读输出：");
     output->value("只读文本");
@@ -86,7 +112,22 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     progress->value(65);
     panel->end();
 
-    FlatTable* table = KCreateTable(20, 400, 560, 350);
+    FlatTextBox* textBox = KCreateTextBox(380, 240, 400, 140, "多行文本：");
+    textBox->append_text("第一行示例\n第二行示例\n");
+
+    FlatButton* clearLineBtn = KCreateButton(380, 390, 90, 30, "清理本行", KBUTTON_LIGHT);
+    clearLineBtn->callback(OnTextClearLine, textBox);
+
+    FlatButton* clearPrevBtn = KCreateButton(480, 390, 90, 30, "清理上一行", KBUTTON_LIGHT);
+    clearPrevBtn->callback(OnTextClearPrevLine, textBox);
+
+    FlatButton* clearAllBtn = KCreateButton(580, 390, 90, 30, "清空全文", KBUTTON_LIGHT);
+    clearAllBtn->callback(OnTextClearAll, textBox);
+
+    FlatButton* appendBtn = KCreateButton(680, 390, 90, 30, "追加", KBUTTON_LIGHT);
+    appendBtn->callback(OnTextAppend, textBox);
+
+    FlatTable* table = KCreateTable(20, 430, 760, 320);
     table->set_size(5, 3);
     table->col_width(0, 200);
     table->col_width(1, 200);
@@ -112,7 +153,7 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     table->set_cell(4, 2, "市场");
 
     // 调整窗口大小以适配所有组件（避免内容被截断）
-    MainWindow->size(800, 600);
+    MainWindow->size(820, 780);
     MainWindow->redraw();
 }
 int AsyncMain(const std::vector<std::string>& args)

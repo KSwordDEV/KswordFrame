@@ -1,6 +1,9 @@
 #ifndef FLTK_FLAT_THEME_H
 #define FLTK_FLAT_THEME_H
 
+// 禁用 FLTK 弃用接口告警，避免在严格编译设置下变为错误
+#define FL_NO_DEPRECATED
+
 // 兼容老版本FLTK的头文件格式（无<>、无FL/）
 #include "Fl.H"
 #include "Fl_Window.H"
@@ -14,16 +17,27 @@
 #include "Fl_Choice.H"
 #include "Fl_Output.H"
 #include "Fl_Progress.H"
+#include "Fl_Multiline_Input.H"
+#include "Fl_Round_Button.H"
+#include "Fl_Toggle_Button.H"
+#include "Fl_Scroll.H"
+#include "Fl_Tabs.H"
 #include <vector>
 #include <string>
 #include <algorithm>
 
 // ===================== 全局颜色常量（宏定义，兼容所有版本） =====================
+// 规范：
+// - COLOR_WINDOW_BG: 窗口/页面背景色（现在与面板背景一致）
+// - COLOR_BACKGROUND: 面板/分区背景色
+// - COLOR_TEXT: 主文字颜色
+// - COLOR_BORDER/COLOR_BORDER_BLUE/COLOR_BORDER_BLACK: 边框色
+// - COLOR_PRIMARY 系列：主色与强调色
 #define COLOR_PRIMARY        fl_rgb_color(0, 100, 251)   // #0064fb
 #define COLOR_PRIMARY_LIGHT  fl_rgb_color(30, 120, 255)  // 悬停色
 #define COLOR_PRIMARY_DARK   fl_rgb_color(0, 80, 200)    // 按下色
-#define COLOR_BACKGROUND     fl_rgb_color(248, 249, 250) // 全局背景
-#define COLOR_WINDOW_BG      FL_WHITE                    // 窗口背景
+#define COLOR_BACKGROUND     fl_rgb_color(248, 249, 250) // 面板背景
+#define COLOR_WINDOW_BG      COLOR_BACKGROUND            // 窗口背景（统一为面板背景）
 #define COLOR_TEXT           fl_rgb_color(33, 33, 33)    // 文本色
 #define COLOR_BORDER         fl_rgb_color(220, 220, 220) // 边框色
 #define COLOR_BORDER_BLUE    COLOR_PRIMARY               // 蓝色边框（LIGHT按钮）
@@ -51,6 +65,15 @@ public:
     FlatSlider(int x, int y, int w, int h);
 };
 
+class FlatTextBox : public Fl_Multiline_Input {
+public:
+    FlatTextBox(int x, int y, int w, int h, const char* label = nullptr);
+
+    void clear_current_line();
+    void clear_previous_line();
+    void clear_all();
+    void append_text(const char* text);
+};
 
 class FlatTable : public Fl_Table {
 private:
@@ -79,6 +102,7 @@ FlatTable* KCreateTable(int x, int y, int w, int h, const char* label = nullptr)
 Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label = nullptr);
 // 扁平下拉选择
 Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label = nullptr);
+void KChoiceSetItems(Fl_Choice* choice, const std::vector<std::string>& items, int selected = 0);
 // 扁平只读文本输出
 Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label = nullptr);
 // 扁平进度条
@@ -96,7 +120,16 @@ Fl_Check_Button* KCreateCheckBox(int x, int y, int w, int h, const char* label =
 FlatSlider* KCreateSlider(int x, int y, int w, int h);
 // 5. 创建扁平化静态文本
 Fl_Box* KCreateText(int x, int y, int w, int h, const char* label = nullptr);
-
+// 6. 创建扁平化多行文本框
+FlatTextBox* KCreateTextBox(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平单选按钮
+Fl_Round_Button* KCreateRadioButton(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平切换按钮
+Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平滚动容器
+Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平标签页容器
+Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label = nullptr);
 
 // 初始化全局背景/字体（替代原静态默认值）
 void InitFlatThemeGlobal();
