@@ -10,6 +10,10 @@
 #include "Fl_Slider.H"
 #include "Fl_Box.H"
 #include "Fl_Table.H"
+#include "Fl_Group.H"
+#include "Fl_Choice.H"
+#include "Fl_Output.H"
+#include "Fl_Progress.H"
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -71,6 +75,16 @@ public:
 
 // 表格工厂函数：创建统一样式的扁平表格
 FlatTable* KCreateTable(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平面板（容器）
+Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平下拉选择
+Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平只读文本输出
+Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label = nullptr);
+// 扁平进度条
+Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label = nullptr);
+// 美化弹窗
+void KShowMessage(const char* title, const char* message);
 // ===================== 全局样式设置函数（主函数调用） =====================
 // 1. 创建扁平化按钮（前缀K以避免与其它命名冲突）
 FlatButton* KCreateButton(int x, int y, int w, int h, const char* label = nullptr,KButtonType type=KBUTTON_HEAVY);

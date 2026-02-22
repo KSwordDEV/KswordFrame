@@ -4,6 +4,11 @@
 #include "Fl_Check_Button.H"
 #include "Fl_Slider.H"
 #include "Fl_Box.H"
+#include "Fl_Group.H"
+#include "Fl_Choice.H"
+#include "Fl_Output.H"
+#include "Fl_Progress.H"
+#include "Fl_Window.H"
 #include "fl_message.H"
 
 // ===================== 自定义FlatButton基础实现 =====================
@@ -105,6 +110,7 @@ Fl_Input* KCreateInput(int x, int y, int w, int h, const char* label) {
     input->selection_color(COLOR_PRIMARY_LIGHT);
     input->labelfont(FL_HELVETICA);
     input->labelsize(12);
+    input->textfont(FL_HELVETICA);
     input->textsize(12);
     return input;
 }
@@ -153,10 +159,87 @@ Fl_Box* KCreateText(int x, int y, int w, int h, const char* label) {
     return text;
 }
 
+Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label) {
+    Fl_Group* panel = new Fl_Group(x, y, w, h, label);
+    panel->box(FL_FLAT_BOX);
+    panel->color(COLOR_BACKGROUND);
+    panel->labelcolor(COLOR_TEXT);
+    panel->labelfont(FL_HELVETICA);
+    panel->labelsize(12);
+    return panel;
+}
+
+Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label) {
+    Fl_Choice* choice = new Fl_Choice(x, y, w, h, label);
+    choice->box(FL_BORDER_BOX);
+    choice->color(FL_WHITE);
+    choice->textcolor(COLOR_TEXT);
+    choice->selection_color(COLOR_PRIMARY_LIGHT);
+    choice->labelfont(FL_HELVETICA);
+    choice->labelsize(12);
+    choice->textfont(FL_HELVETICA);
+    choice->textsize(12);
+    return choice;
+}
+
+Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label) {
+    Fl_Output* output = new Fl_Output(x, y, w, h, label);
+    output->box(FL_BORDER_BOX);
+    output->color(FL_WHITE);
+    output->textcolor(COLOR_TEXT);
+    output->labelfont(FL_HELVETICA);
+    output->labelsize(12);
+    output->textfont(FL_HELVETICA);
+    output->textsize(12);
+    return output;
+}
+
+Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label) {
+    Fl_Progress* progress = new Fl_Progress(x, y, w, h, label);
+    progress->box(FL_BORDER_BOX);
+    progress->color(FL_WHITE);
+    progress->selection_color(COLOR_PRIMARY);
+    progress->labelfont(FL_HELVETICA);
+    progress->labelsize(12);
+    progress->minimum(0);
+    progress->maximum(100);
+    return progress;
+}
+
+static void CloseMessageCallback(Fl_Widget* widget, void* data) {
+    Fl_Window* win = static_cast<Fl_Window*>(data);
+    if (win) {
+        win->hide();
+    }
+}
+
+void KShowMessage(const char* title, const char* message) {
+    Fl_Window dialog(360, 160, title ? title : "消息");
+    dialog.set_modal();
+    SetWindowStyle(&dialog);
+
+    Fl_Box msg(20, 20, 320, 70, message ? message : "");
+    msg.box(FL_FLAT_BOX);
+    msg.labelcolor(COLOR_TEXT);
+    msg.labelfont(FL_HELVETICA);
+    msg.labelsize(12);
+    msg.align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE);
+
+    FlatButton ok(130, 105, 100, 35, "确定", KBUTTON_HEAVY);
+    ok.callback(CloseMessageCallback, &dialog);
+
+    dialog.end();
+    dialog.show();
+    while (dialog.shown()) {
+        Fl::wait();
+    }
+}
+
 // ===================== 全局样式初始化 =====================
 void InitFlatThemeGlobal() {
     // 全局字体与基本颜色
-
+    Fl::set_font(FL_HELVETICA, "Microsoft YaHei");
+    Fl::set_font(FL_HELVETICA_BOLD, "Microsoft YaHei");
     fl_font(FL_HELVETICA, 12);
     fl_color(COLOR_TEXT);
 }

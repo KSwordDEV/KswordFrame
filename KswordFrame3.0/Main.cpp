@@ -19,10 +19,10 @@ void OnTestButtonClick(Fl_Widget* widget, void* data) {
     Fl_Input* input = (Fl_Input*)data; // 接收传入的输入框指针
     const char* inputText = input->value();
     if (inputText && strlen(inputText) > 0) {
-        fl_message("交互测试", ("你输入的内容：" + std::string(inputText)).c_str());
+        KShowMessage("交互测试", ("你输入的内容：" + std::string(inputText)).c_str());
     }
     else {
-        fl_message("交互测试", "请先在输入框中输入内容！");
+        KShowMessage("交互测试", "请先在输入框中输入内容！");
     }
 }
 
@@ -38,7 +38,7 @@ void OnSliderChange(Fl_Widget* widget, void* data) {
 // 复选框状态变化回调
 void OnCheckBoxToggle(Fl_Widget* widget, void* data) {
     Fl_Check_Button* cb = (Fl_Check_Button*)widget;
-    fl_message("复选框状态", cb->value() ? "复选框已勾选" : "复选框已取消勾选");
+    KShowMessage("复选框状态", cb->value() ? "复选框已勾选" : "复选框已取消勾选");
     std::cout << "=================" << std::endl;
 }
 
@@ -69,6 +69,22 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
 
     // ========== 6. 第二个按钮（测试样式） ==========
     FlatButton* btn2 = KCreateButton(180, 195, 140, 35, "仅样式测试");
+
+    // ========== 7. 扁平面板（容器） ==========
+    Fl_Group* panel = KCreatePanel(20, 240, 340, 120, "面板");
+    panel->begin();
+    Fl_Choice* choice = KCreateChoice(30, 270, 200, 28, "下拉框：");
+    choice->add("选项 A");
+    choice->add("选项 B");
+    choice->add("选项 C");
+    choice->value(0);
+
+    Fl_Output* output = KCreateOutput(30, 310, 200, 28, "只读输出：");
+    output->value("只读文本");
+
+    Fl_Progress* progress = KCreateProgress(30, 345, 300, 18, "进度");
+    progress->value(65);
+    panel->end();
 
     FlatTable* table = KCreateTable(20, 400, 560, 350);
     table->set_size(5, 3);
