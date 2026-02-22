@@ -1,0 +1,106 @@
+#pragma execution_character_set("utf-8")
+#include <vector>
+#include <string>
+
+#include <iostream>
+
+#include "Fl.H"
+#include "Fl_Window.H"
+#include "Fl_Button.H"
+#include "fl_message.H"
+#include "kswordGUI/KswordStyle.h"
+
+
+#include "Fl_Table.H"
+#include "fl_draw.H"
+
+// 按钮点击回调函数（测试交互）
+void OnTestButtonClick(Fl_Widget* widget, void* data) {
+    Fl_Input* input = (Fl_Input*)data; // 接收传入的输入框指针
+    const char* inputText = input->value();
+    if (inputText && strlen(inputText) > 0) {
+        fl_message("交互测试", ("你输入的内容：" + std::string(inputText)).c_str());
+    }
+    else {
+        fl_message("交互测试", "请先在输入框中输入内容！");
+    }
+}
+
+// 滑块值变化回调
+void OnSliderChange(Fl_Widget* widget, void* data) {
+    Fl_Slider* slider = (Fl_Slider*)widget;
+    Fl_Box* textBox = (Fl_Box*)data;
+    textBox->label(("滑块当前值：" + std::to_string((int)slider->value())).c_str());
+    textBox->redraw(); // 刷新文本显示
+}
+
+
+// 复选框状态变化回调
+void OnCheckBoxToggle(Fl_Widget* widget, void* data) {
+    Fl_Check_Button* cb = (Fl_Check_Button*)widget;
+    fl_message("复选框状态", cb->value() ? "复选框已勾选" : "复选框已取消勾选");
+    std::cout << "=================" << std::endl;
+}
+
+// GUI初始化函数（所有组件都在这里创建）
+void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
+    // ========== 1. 静态文本（标题） ==========
+    Fl_Box* titleText = KCreateText(20, 10, 300, 25, "FLTK 组件测试程序 - 自定义扁平样式");
+    titleText->labelsize(14); // 单独调整标题字号（不影响全局样式）
+    titleText->labelfont(FL_HELVETICA_BOLD);
+
+    // ========== 2. 输入框 ==========
+    Fl_Input* inputBox = KCreateInput(20, 50, 300, 30, "输入框测试：");
+
+    // ========== 3. 复选框 ==========
+    Fl_Check_Button* checkBox = KCreateCheckBox(20, 90, 300, 25, "复选框测试（勾选/取消勾选）");
+    checkBox->callback(OnCheckBoxToggle); // 绑定状态变化回调
+
+    // ========== 4. 滑块 + 滑块值显示文本 ==========
+    Fl_Slider* slider = KCreateSlider(20, 125, 300, 30);
+    slider->range(0, 100); // 设置滑块范围
+    slider->value(50);     // 默认值
+    Fl_Box* sliderText = KCreateText(20, 160, 300, 25, "滑块当前值：50");
+    slider->callback(OnSliderChange, sliderText); // 绑定回调并传入文本框指针
+
+    // ========== 5. 自定义扁平按钮（测试交互） ==========
+    FlatButton* testBtn = KCreateButton(20, 195, 150, 35, "测试按钮（点击我）",KBUTTON_LIGHT);
+    testBtn->callback(OnTestButtonClick, inputBox); // 绑定回调并传入输入框指针
+
+    // ========== 6. 第二个按钮（测试样式） ==========
+    FlatButton* btn2 = KCreateButton(180, 195, 140, 35, "仅样式测试");
+
+    FlatTable* table = KCreateTable(20, 400, 560, 350);
+    table->set_size(5, 3);
+    table->col_width(0, 200);
+    table->col_width(1, 200);
+    table->col_width(2, 160);
+    table->set_col_header_label(0, "姓名");
+    table->set_col_header_label(1, "年龄");
+    table->set_col_header_label(2, "备注");
+
+    table->set_cell(0, 0, "张三");
+    table->set_cell(0, 1, "28");
+    table->set_cell(0, 2, "设计");
+    table->set_cell(1, 0, "李四");
+    table->set_cell(1, 1, "34");
+    table->set_cell(1, 2, "开发");
+    table->set_cell(2, 0, "王五");
+    table->set_cell(2, 1, "22");
+    table->set_cell(2, 2, "测试");
+    table->set_cell(3, 0, "赵六");
+    table->set_cell(3, 1, "41");
+    table->set_cell(3, 2, "运营");
+    table->set_cell(4, 0, "孙七");
+    table->set_cell(4, 1, "29");
+    table->set_cell(4, 2, "市场");
+
+    // 调整窗口大小以适配所有组件（避免内容被截断）
+    MainWindow->size(800, 600);
+    MainWindow->redraw();
+}
+int AsyncMain(const std::vector<std::string>& args)
+{
+
+	return 0;
+}
