@@ -195,24 +195,7 @@ FlatTable::FlatTable(int x, int y, int w, int h, const char* label)
     this->row_height_all(row_height_);
     this->col_width_all(col_width_);
     this->selection_color(COLOR_PRIMARY_LIGHT);
-}
-
-int FlatTable::handle(int event) {
-    int handled = Fl_Table::handle(event);
-    if (handled) {
-        switch (event) {
-        case FL_PUSH:
-        case FL_DRAG:
-        case FL_RELEASE:
-        case FL_FOCUS:
-        case FL_UNFOCUS:
-            redraw();
-            break;
-        default:
-            break;
-        }
-    }
-    return handled;
+    this->box(FL_NO_BOX);
 }
 
 void FlatTable::ensure_size(int rows, int cols) {
@@ -307,8 +290,6 @@ void FlatTable::draw_cell(TableContext context, int R, int C, int X, int Y, int 
     switch (context) {
     case CONTEXT_STARTPAGE: {
         fl_font(FL_HELVETICA, 12);
-        fl_color(COLOR_WINDOW_BG);
-        fl_rectf(X, Y, W, H);
         return;
     }
     case CONTEXT_COL_HEADER: {
@@ -358,7 +339,7 @@ void FlatTable::draw_cell(TableContext context, int R, int C, int X, int Y, int 
 // 表格工厂函数（修正后）
 FlatTable* KCreateTable(int x, int y, int w, int h, const char* label) {
     FlatTable* table = new FlatTable(x, y, w, h, label);
-    table->box(FL_FLAT_BOX);
+    table->box(FL_NO_BOX);
     table->color(COLOR_WINDOW_BG);
     table->labelcolor(COLOR_TEXT);
     table->labelfont(FL_HELVETICA);

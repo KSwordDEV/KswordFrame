@@ -58,7 +58,6 @@ private:
     void ensure_size(int rows, int cols);
 public:
     FlatTable(int x, int y, int w, int h, const char* label = nullptr);
-    int handle(int event) override;
     void draw() override;
     void draw_cell(TableContext context, int R, int C, int X, int Y, int W, int H) override;
 
@@ -91,4 +90,4 @@ void InitFlatThemeGlobal();
 // 给窗口设置扁平化样式
 void SetWindowStyle(Fl_Window* win);
 
-#endif // FLTK_FLAT_THEME_H
+#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H
