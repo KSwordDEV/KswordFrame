@@ -45,7 +45,6 @@ public:
 class FlatSlider : public Fl_Slider {
 public:
     FlatSlider(int x, int y, int w, int h);
-    void draw() override; // 重写绘制逻辑，添加黑色边框
 };
 
 
@@ -90,4 +89,4 @@ void InitFlatThemeGlobal();
 // 给窗口设置扁平化样式
 void SetWindowStyle(Fl_Window* win);
 
-#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H
+#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H

@@ -126,31 +126,19 @@ Fl_Check_Button* KCreateCheckBox(int x, int y, int w, int h, const char* label) 
 // 4. 滑块工厂：所有滑块的样式都在这里改
 FlatSlider::FlatSlider(int x, int y, int w, int h)
     : Fl_Slider(x, y, w, h) {
-    // 初始化父类属性
-    this->box(FL_FLAT_BOX);
+    this->box(FL_BORDER_BOX);
     this->color(FL_WHITE);
     this->labelcolor(COLOR_PRIMARY);
     this->slider(FL_FLAT_BOX);
-	this->selection_color(COLOR_PRIMARY);
+    this->selection_color(COLOR_PRIMARY);
     this->labelfont(FL_HELVETICA);
     this->labelsize(12);
     this->type(FL_HORIZONTAL);
 }
 
-void FlatSlider::draw() {
-    // 1. 先调用父类的draw()，绘制滑块原有样式
-    Fl_Slider::draw();
-    // 2. 手动绘制黑色边框（核心逻辑）
-    fl_color(FL_BLACK); // 设置绘制颜色为黑色
-    // 绘制矩形边框：x/y 是滑块坐标，w/h 是滑块宽高
-    fl_rect(this->x(), this->y(), this->w(), this->h());
-}
-
 // ===================== 修改后的滑块创建函数 =====================
 FlatSlider* KCreateSlider(int x, int y, int w, int h) {
-    // 直接创建自定义的FlatSlider（无需重复设置样式，已在构造函数初始化）
     FlatSlider* slider = new FlatSlider(x, y, w, h);
-
     return slider;
 }
 // 5. 静态文本工厂：所有文本的样式都在这里改
