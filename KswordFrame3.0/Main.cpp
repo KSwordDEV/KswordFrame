@@ -1,4 +1,4 @@
-#pragma execution_character_set("utf-8")
+ï»¿#pragma execution_character_set("utf-8")
 #include <vector>
 #include <string>
 
@@ -7,6 +7,7 @@
 #include "Fl.H"
 #include "Fl_Window.H"
 #include "Fl_Button.H"
+#include "Fl_Menu_Item.H"
 #include "fl_message.H"
 #include "kswordGUI/KswordStyle.h"
 
@@ -14,35 +15,35 @@
 #include "Fl_Table.H"
 #include "fl_draw.H"
 
-// °´Å¥µã»÷»Øµ÷º¯Êı£¨²âÊÔ½»»¥£©
+// æŒ‰é’®ç‚¹å‡»å›è°ƒå‡½æ•°ï¼ˆæµ‹è¯•äº¤äº’ï¼‰
 void OnTestButtonClick(Fl_Widget* widget, void* data) {
-    Fl_Input* input = (Fl_Input*)data; // ½ÓÊÕ´«ÈëµÄÊäÈë¿òÖ¸Õë
+    Fl_Input* input = (Fl_Input*)data; // æ¥æ”¶ä¼ å…¥çš„è¾“å…¥æ¡†æŒ‡é’ˆ
     const char* inputText = input->value();
     if (inputText && strlen(inputText) > 0) {
-        KShowMessage("½»»¥²âÊÔ", ("ÄãÊäÈëµÄÄÚÈİ£º" + std::string(inputText)).c_str());
+        KShowMessage("äº¤äº’æµ‹è¯•", ("ä½ è¾“å…¥çš„å†…å®¹ï¼š" + std::string(inputText)).c_str());
     }
     else {
-        KShowMessage("½»»¥²âÊÔ", "ÇëÏÈÔÚÊäÈë¿òÖĞÊäÈëÄÚÈİ£¡");
+        KShowMessage("äº¤äº’æµ‹è¯•", "è¯·å…ˆåœ¨è¾“å…¥æ¡†ä¸­è¾“å…¥å†…å®¹ï¼");
     }
 }
 
-// »¬¿éÖµ±ä»¯»Øµ÷
+// æ»‘å—å€¼å˜åŒ–å›è°ƒ
 void OnSliderChange(Fl_Widget* widget, void* data) {
     Fl_Slider* slider = (Fl_Slider*)widget;
     Fl_Box* textBox = (Fl_Box*)data;
-    textBox->label(("»¬¿éµ±Ç°Öµ£º" + std::to_string((int)slider->value())).c_str());
-    textBox->redraw(); // Ë¢ĞÂÎÄ±¾ÏÔÊ¾
+    textBox->label(("æ»‘å—å½“å‰å€¼ï¼š" + std::to_string((int)slider->value())).c_str());
+    textBox->redraw(); // åˆ·æ–°æ–‡æœ¬æ˜¾ç¤º
 }
 
 
-// ¸´Ñ¡¿ò×´Ì¬±ä»¯»Øµ÷
+// å¤é€‰æ¡†çŠ¶æ€å˜åŒ–å›è°ƒ
 void OnCheckBoxToggle(Fl_Widget* widget, void* data) {
     Fl_Check_Button* cb = (Fl_Check_Button*)widget;
-    KShowMessage("¸´Ñ¡¿ò×´Ì¬", cb->value() ? "¸´Ñ¡¿òÒÑ¹´Ñ¡" : "¸´Ñ¡¿òÒÑÈ¡Ïû¹´Ñ¡");
+    KShowMessage("å¤é€‰æ¡†çŠ¶æ€", cb->value() ? "å¤é€‰æ¡†å·²å‹¾é€‰" : "å¤é€‰æ¡†å·²å–æ¶ˆå‹¾é€‰");
     std::cout << "=================" << std::endl;
 }
 
-// ÎÄ±¾¿ò²Ù×÷°´Å¥»Øµ÷
+// æ–‡æœ¬æ¡†æ“ä½œæŒ‰é’®å›è°ƒ
 void OnTextClearLine(Fl_Widget* widget, void* data) {
     FlatTextBox* box = static_cast<FlatTextBox*>(data);
     if (box) {
@@ -67,64 +68,137 @@ void OnTextClearAll(Fl_Widget* widget, void* data) {
 void OnTextAppend(Fl_Widget* widget, void* data) {
     FlatTextBox* box = static_cast<FlatTextBox*>(data);
     if (box) {
-        box->append_text("×·¼ÓÄÚÈİ\n");
+        box->append_text("è¿½åŠ å†…å®¹\n");
     }
 }
 
-// GUI³õÊ¼»¯º¯Êı£¨ËùÓĞ×é¼ş¶¼ÔÚÕâÀï´´½¨£©
+static std::string BuildRowText(FlatTable* table, int row) {
+    if (!table || row < 0 || row >= table->rows()) {
+        return "";
+    }
+    std::string text;
+    for (int col = 0; col < table->cols(); ++col) {
+        if (col > 0) {
+            text += " | ";
+        }
+        text += table->cell(row, col);
+    }
+    return text;
+}
+
+void OnTableRowContextMenu(FlatTable* table, int row, int col, void* data) {
+    (void)col;
+    const char* tag = data ? static_cast<const char*>(data) : "Row menu";
+    Fl_Menu_Item menu[] = {
+        {"æŸ¥çœ‹è¡Œä¿¡æ¯", 0, nullptr, nullptr, 0},
+        {"å¤åˆ¶è¯¥è¡Œ", 0, nullptr, nullptr, 0},
+        {0}
+    };
+
+    const Fl_Menu_Item* picked = menu->popup(Fl::event_x_root(), Fl::event_y_root());
+    if (!picked || !picked->label()) {
+        return;
+    }
+
+    std::string row_text = BuildRowText(table, row);
+    std::string label = picked->label();
+    if (label == "æŸ¥çœ‹è¡Œä¿¡æ¯") {
+        std::string msg = std::string(tag) + " @ row " + std::to_string(row);
+        if (!row_text.empty()) {
+            msg += "\n" + row_text;
+        }
+        KShowMessage("Table Context Menu", msg.c_str());
+        return;
+    }
+
+    if (label == "å¤åˆ¶è¯¥è¡Œ" && !row_text.empty()) {
+        Fl::copy(row_text.c_str(), static_cast<int>(row_text.size()), 1);
+    }
+}
+
+void OnTableCellContextMenu(FlatTable* table, int row, int col, void* data) {
+    const char* tag = data ? static_cast<const char*>(data) : "Cell menu";
+    std::string text = table ? table->cell(row, col) : "";
+    Fl_Menu_Item menu[] = {
+        {"æŸ¥çœ‹å•å…ƒæ ¼", 0, nullptr, nullptr, 0},
+        {"å¤åˆ¶å•å…ƒæ ¼", 0, nullptr, nullptr, 0},
+        {0}
+    };
+
+    const Fl_Menu_Item* picked = menu->popup(Fl::event_x_root(), Fl::event_y_root());
+    if (!picked || !picked->label()) {
+        return;
+    }
+
+    std::string label = picked->label();
+    if (label == "æŸ¥çœ‹å•å…ƒæ ¼") {
+        std::string msg = std::string(tag) + " @ (" + std::to_string(row) + ", " + std::to_string(col) + ")";
+        if (!text.empty()) {
+            msg += "\nvalue: " + text;
+        }
+        KShowMessage("Table Context Menu", msg.c_str());
+        return;
+    }
+
+    if (label == "å¤åˆ¶å•å…ƒæ ¼" && !text.empty()) {
+        Fl::copy(text.c_str(), static_cast<int>(text.size()), 1);
+    }
+}
+
+// GUIåˆå§‹åŒ–å‡½æ•°ï¼ˆæ‰€æœ‰ç»„ä»¶éƒ½åœ¨è¿™é‡Œåˆ›å»ºï¼‰
 void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
-    // ========== 1. ¾²Ì¬ÎÄ±¾£¨±êÌâ£© ==========
-    Fl_Box* titleText = KCreateText(20, 10, 300, 25, "FLTK ×é¼ş²âÊÔ³ÌĞò - ×Ô¶¨Òå±âÆ½ÑùÊ½");
-    titleText->labelsize(14); // µ¥¶Àµ÷Õû±êÌâ×ÖºÅ£¨²»Ó°ÏìÈ«¾ÖÑùÊ½£©
+    // ========== 1. é™æ€æ–‡æœ¬ï¼ˆæ ‡é¢˜ï¼‰ ==========
+    Fl_Box* titleText = KCreateText(20, 10, 300, 25, "FLTK ç»„ä»¶æµ‹è¯•ç¨‹åº - è‡ªå®šä¹‰æ‰å¹³æ ·å¼");
+    titleText->labelsize(14); // å•ç‹¬è°ƒæ•´æ ‡é¢˜å­—å·ï¼ˆä¸å½±å“å…¨å±€æ ·å¼ï¼‰
     titleText->labelfont(FL_HELVETICA_BOLD);
 
-    // ========== 2. ÊäÈë¿ò ==========
-    Fl_Input* inputBox = KCreateInput(20, 50, 300, 30, "ÊäÈë¿ò²âÊÔ£º");
+    // ========== 2. è¾“å…¥æ¡† ==========
+    Fl_Input* inputBox = KCreateInput(20, 50, 300, 30, "è¾“å…¥æ¡†æµ‹è¯•ï¼š");
 
-    // ========== 3. ¸´Ñ¡¿ò ==========
-    Fl_Check_Button* checkBox = KCreateCheckBox(20, 90, 300, 25, "¸´Ñ¡¿ò²âÊÔ£¨¹´Ñ¡/È¡Ïû¹´Ñ¡£©");
-    checkBox->callback(OnCheckBoxToggle); // °ó¶¨×´Ì¬±ä»¯»Øµ÷
+    // ========== 3. å¤é€‰æ¡† ==========
+    Fl_Check_Button* checkBox = KCreateCheckBox(20, 90, 300, 25, "å¤é€‰æ¡†æµ‹è¯•ï¼ˆå‹¾é€‰/å–æ¶ˆå‹¾é€‰ï¼‰");
+    checkBox->callback(OnCheckBoxToggle); // ç»‘å®šçŠ¶æ€å˜åŒ–å›è°ƒ
 
-    // ========== 4. »¬¿é + »¬¿éÖµÏÔÊ¾ÎÄ±¾ ==========
+    // ========== 4. æ»‘å— + æ»‘å—å€¼æ˜¾ç¤ºæ–‡æœ¬ ==========
     Fl_Slider* slider = KCreateSlider(20, 125, 300, 30);
-    slider->range(0, 100); // ÉèÖÃ»¬¿é·¶Î§
-    slider->value(50);     // Ä¬ÈÏÖµ
-    Fl_Box* sliderText = KCreateText(20, 160, 300, 25, "»¬¿éµ±Ç°Öµ£º50");
-    slider->callback(OnSliderChange, sliderText); // °ó¶¨»Øµ÷²¢´«ÈëÎÄ±¾¿òÖ¸Õë
+    slider->range(0, 100); // è®¾ç½®æ»‘å—èŒƒå›´
+    slider->value(50);     // é»˜è®¤å€¼
+    Fl_Box* sliderText = KCreateText(20, 160, 300, 25, "æ»‘å—å½“å‰å€¼ï¼š50");
+    slider->callback(OnSliderChange, sliderText); // ç»‘å®šå›è°ƒå¹¶ä¼ å…¥æ–‡æœ¬æ¡†æŒ‡é’ˆ
 
-    // ========== 5. ×Ô¶¨Òå±âÆ½°´Å¥£¨²âÊÔ½»»¥£© ==========
-    FlatButton* testBtn = KCreateButton(20, 195, 150, 35, "²âÊÔ°´Å¥£¨µã»÷ÎÒ£©",KBUTTON_LIGHT);
-    testBtn->callback(OnTestButtonClick, inputBox); // °ó¶¨»Øµ÷²¢´«ÈëÊäÈë¿òÖ¸Õë
+    // ========== 5. è‡ªå®šä¹‰æ‰å¹³æŒ‰é’®ï¼ˆæµ‹è¯•äº¤äº’ï¼‰ ==========
+    FlatButton* testBtn = KCreateButton(20, 195, 150, 35, "æµ‹è¯•æŒ‰é’®ï¼ˆç‚¹å‡»æˆ‘ï¼‰",KBUTTON_LIGHT);
+    testBtn->callback(OnTestButtonClick, inputBox); // ç»‘å®šå›è°ƒå¹¶ä¼ å…¥è¾“å…¥æ¡†æŒ‡é’ˆ
 
-    // ========== 6. µÚ¶ş¸ö°´Å¥£¨²âÊÔÑùÊ½£© ==========
-    FlatButton* btn2 = KCreateButton(180, 195, 140, 35, "½öÑùÊ½²âÊÔ");
+    // ========== 6. ç¬¬äºŒä¸ªæŒ‰é’®ï¼ˆæµ‹è¯•æ ·å¼ï¼‰ ==========
+    FlatButton* btn2 = KCreateButton(180, 195, 140, 35, "ä»…æ ·å¼æµ‹è¯•");
 
-    // ========== 7. ±âÆ½Ãæ°å£¨ÈİÆ÷£© ==========
-    Fl_Group* panel = KCreatePanel(20, 240, 340, 120, "Ãæ°å");
+    // ========== 7. æ‰å¹³é¢æ¿ï¼ˆå®¹å™¨ï¼‰ ==========
+    Fl_Group* panel = KCreatePanel(20, 240, 340, 120, "é¢æ¿");
     panel->begin();
-    Fl_Choice* choice = KCreateChoice(30, 270, 200, 28, "ÏÂÀ­¿ò£º");
-    KChoiceSetItems(choice, { "Ñ¡Ïî A", "Ñ¡Ïî B", "Ñ¡Ïî C", "Ñ¡Ïî D" }, 0);
+    Fl_Choice* choice = KCreateChoice(30, 270, 200, 28, "ä¸‹æ‹‰æ¡†ï¼š");
+    KChoiceSetItems(choice, { "é€‰é¡¹ A", "é€‰é¡¹ B", "é€‰é¡¹ C", "é€‰é¡¹ D" }, 0);
 
-    Fl_Output* output = KCreateOutput(30, 310, 200, 28, "Ö»¶ÁÊä³ö£º");
-    output->value("Ö»¶ÁÎÄ±¾");
+    Fl_Output* output = KCreateOutput(30, 310, 200, 28, "åªè¯»è¾“å‡ºï¼š");
+    output->value("åªè¯»æ–‡æœ¬");
 
-    Fl_Progress* progress = KCreateProgress(30, 345, 300, 18, "½ø¶È");
+    Fl_Progress* progress = KCreateProgress(30, 345, 300, 18, "è¿›åº¦");
     progress->value(65);
     panel->end();
 
-    FlatTextBox* textBox = KCreateTextBox(380, 240, 400, 140, "¶àĞĞÎÄ±¾£º");
-    textBox->append_text("µÚÒ»ĞĞÊ¾Àı\nµÚ¶şĞĞÊ¾Àı\n");
+    FlatTextBox* textBox = KCreateTextBox(380, 240, 400, 140, "å¤šè¡Œæ–‡æœ¬ï¼š");
+    textBox->append_text("ç¬¬ä¸€è¡Œç¤ºä¾‹\nç¬¬äºŒè¡Œç¤ºä¾‹\n");
 
-    FlatButton* clearLineBtn = KCreateButton(380, 390, 90, 30, "ÇåÀí±¾ĞĞ", KBUTTON_LIGHT);
+    FlatButton* clearLineBtn = KCreateButton(380, 390, 90, 30, "æ¸…ç†æœ¬è¡Œ", KBUTTON_LIGHT);
     clearLineBtn->callback(OnTextClearLine, textBox);
 
-    FlatButton* clearPrevBtn = KCreateButton(480, 390, 90, 30, "ÇåÀíÉÏÒ»ĞĞ", KBUTTON_LIGHT);
+    FlatButton* clearPrevBtn = KCreateButton(480, 390, 90, 30, "æ¸…ç†ä¸Šä¸€è¡Œ", KBUTTON_LIGHT);
     clearPrevBtn->callback(OnTextClearPrevLine, textBox);
 
-    FlatButton* clearAllBtn = KCreateButton(580, 390, 90, 30, "Çå¿ÕÈ«ÎÄ", KBUTTON_LIGHT);
+    FlatButton* clearAllBtn = KCreateButton(580, 390, 90, 30, "æ¸…ç©ºå…¨æ–‡", KBUTTON_LIGHT);
     clearAllBtn->callback(OnTextClearAll, textBox);
 
-    FlatButton* appendBtn = KCreateButton(680, 390, 90, 30, "×·¼Ó", KBUTTON_LIGHT);
+    FlatButton* appendBtn = KCreateButton(680, 390, 90, 30, "è¿½åŠ ", KBUTTON_LIGHT);
     appendBtn->callback(OnTextAppend, textBox);
 
     FlatTable* table = KCreateTable(20, 430, 760, 320);
@@ -132,27 +206,31 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     table->col_width(0, 200);
     table->col_width(1, 200);
     table->col_width(2, 160);
-    table->set_col_header_label(0, "ĞÕÃû");
-    table->set_col_header_label(1, "ÄêÁä");
-    table->set_col_header_label(2, "±¸×¢");
+    table->set_col_header_label(0, "å§“å");
+    table->set_col_header_label(1, "å¹´é¾„");
+    table->set_col_header_label(2, "å¤‡æ³¨");
 
-    table->set_cell(0, 0, "ÕÅÈı");
+    table->set_cell(0, 0, "å¼ ä¸‰");
     table->set_cell(0, 1, "28");
-    table->set_cell(0, 2, "Éè¼Æ");
-    table->set_cell(1, 0, "ÀîËÄ");
+    table->set_cell(0, 2, "è®¾è®¡");
+    table->set_cell(1, 0, "æå››");
     table->set_cell(1, 1, "34");
-    table->set_cell(1, 2, "¿ª·¢");
-    table->set_cell(2, 0, "ÍõÎå");
+    table->set_cell(1, 2, "å¼€å‘");
+    table->set_cell(2, 0, "ç‹äº”");
     table->set_cell(2, 1, "22");
-    table->set_cell(2, 2, "²âÊÔ");
-    table->set_cell(3, 0, "ÕÔÁù");
+    table->set_cell(2, 2, "æµ‹è¯•");
+    table->set_cell(3, 0, "èµµå…­");
     table->set_cell(3, 1, "41");
-    table->set_cell(3, 2, "ÔËÓª");
-    table->set_cell(4, 0, "ËïÆß");
+    table->set_cell(3, 2, "è¿è¥");
+    table->set_cell(4, 0, "å­™ä¸ƒ");
     table->set_cell(4, 1, "29");
-    table->set_cell(4, 2, "ÊĞ³¡");
+    table->set_cell(4, 2, "å¸‚åœº");
 
-    // µ÷Õû´°¿Ú´óĞ¡ÒÔÊÊÅäËùÓĞ×é¼ş£¨±ÜÃâÄÚÈİ±»½Ø¶Ï£©
+    // å³é”®æ³¨å†Œç¤ºä¾‹ï¼šç¬¬1è¡Œæœ‰è¡Œå›è°ƒï¼Œç¬¬(1,2)å•å…ƒæ ¼æœ‰å•å…ƒæ ¼å›è°ƒï¼Œå•å…ƒæ ¼ä¼˜å…ˆè§¦å‘ã€‚
+    table->set_row_context_menu_callback(0, OnTableRowContextMenu, (void*)"Row callback");
+    table->set_cell_context_menu_callback(0, 2, OnTableCellContextMenu, (void*)"Cell callback");
+
+    // è°ƒæ•´çª—å£å¤§å°ä»¥é€‚é…æ‰€æœ‰ç»„ä»¶ï¼ˆé¿å…å†…å®¹è¢«æˆªæ–­ï¼‰
     MainWindow->size(820, 780);
     MainWindow->redraw();
 }

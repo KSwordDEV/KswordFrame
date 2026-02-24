@@ -76,16 +76,30 @@ public:
 };
 
 class FlatTable : public Fl_Table {
+public:
+    typedef void (*ContextMenuCallback)(FlatTable* table, int row, int col, void* user_data);
+
 private:
+    struct ContextMenuBinding {
+        ContextMenuCallback callback;
+        void* user_data;
+        ContextMenuBinding() : callback(nullptr), user_data(nullptr) {}
+    };
+
     std::vector<std::string> col_labels_;
     std::vector<std::vector<std::string>> cells_;
+    std::vector<ContextMenuBinding> row_context_menu_callbacks_;
+    std::vector<std::vector<ContextMenuBinding>> cell_context_menu_callbacks_;
     int row_height_;
     int col_width_;
     void ensure_size(int rows, int cols);
+    bool trigger_context_menu_callback(int row, int col);
+
 public:
     FlatTable(int x, int y, int w, int h, const char* label = nullptr);
     void draw() override;
     void draw_cell(TableContext context, int R, int C, int X, int Y, int W, int H) override;
+    int handle(int event) override;
 
     void set_size(int rows, int cols);
     void set_col_header_label(int col, const char* label);
@@ -94,6 +108,8 @@ public:
     const char* cell(int row, int col) const;
     void set_row_height(int h);
     void set_col_width(int w);
+    void set_row_context_menu_callback(int row, ContextMenuCallback callback, void* user_data = nullptr);
+    void set_cell_context_menu_callback(int row, int col, ContextMenuCallback callback, void* user_data = nullptr);
 };
 
 // 表格工厂函数：创建统一样式的扁平表格

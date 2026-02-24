@@ -326,7 +326,13 @@ void SetWindowStyle(Fl_Window* win) {
 }
 
 FlatTable::FlatTable(int x, int y, int w, int h, const char* label)
-    : Fl_Table(x, y, w, h, label), col_labels_(), cells_(), row_height_(24), col_width_(120) {
+    : Fl_Table(x, y, w, h, label),
+    col_labels_(),
+    cells_(),
+    row_context_menu_callbacks_(),
+    cell_context_menu_callbacks_(),
+    row_height_(24),
+    col_width_(120) {
     this->cols(0);
     this->rows(0);
     this->col_header(1);
@@ -359,6 +365,17 @@ void FlatTable::ensure_size(int rows, int cols) {
     for (auto& row : cells_) {
         if ((int)row.size() != cols) {
             row.resize(cols);
+        }
+    }
+    if ((int)row_context_menu_callbacks_.size() != rows) {
+        row_context_menu_callbacks_.resize(rows);
+    }
+    if ((int)cell_context_menu_callbacks_.size() != rows) {
+        cell_context_menu_callbacks_.resize(rows);
+    }
+    for (auto& row_callbacks : cell_context_menu_callbacks_) {
+        if ((int)row_callbacks.size() != cols) {
+            row_callbacks.resize(cols);
         }
     }
 }
@@ -423,9 +440,74 @@ void FlatTable::set_col_width(int w) {
     redraw();
 }
 
+void FlatTable::set_row_context_menu_callback(int row, ContextMenuCallback callback, void* user_data) {
+    if (row < 0) {
+        return;
+    }
+    int target_rows = std::max(this->rows(), row + 1);
+    ensure_size(target_rows, this->cols());
+    row_context_menu_callbacks_[row].callback = callback;
+    row_context_menu_callbacks_[row].user_data = user_data;
+}
+
+void FlatTable::set_cell_context_menu_callback(int row, int col, ContextMenuCallback callback, void* user_data) {
+    if (row < 0 || col < 0) {
+        return;
+    }
+    int target_rows = std::max(this->rows(), row + 1);
+    int target_cols = std::max(this->cols(), col + 1);
+    ensure_size(target_rows, target_cols);
+    cell_context_menu_callbacks_[row][col].callback = callback;
+    cell_context_menu_callbacks_[row][col].user_data = user_data;
+}
+
+bool FlatTable::trigger_context_menu_callback(int row, int col) {
+    if (row < 0 || row >= this->rows()) {
+        return false;
+    }
+
+    ensure_size(this->rows(), this->cols());
+
+    if (col >= 0 && col < this->cols()) {
+        ContextMenuBinding& cell_binding = cell_context_menu_callbacks_[row][col];
+        if (cell_binding.callback) {
+            cell_binding.callback(this, row, col, cell_binding.user_data);
+            return true;
+        }
+    }
+
+    ContextMenuBinding& row_binding = row_context_menu_callbacks_[row];
+    if (row_binding.callback) {
+        row_binding.callback(this, row, col, row_binding.user_data);
+        return true;
+    }
+    return false;
+}
+
 void FlatTable::draw() {
     ensure_size(this->rows(), this->cols());
     Fl_Table::draw();
+}
+
+int FlatTable::handle(int event) {
+    if (event == FL_PUSH && Fl::event_button() == FL_RIGHT_MOUSE) {
+        int row = -1;
+        int col = -1;
+        ResizeFlag resize_flag = RESIZE_NONE;
+        TableContext context = cursor2rowcol(row, col, resize_flag);
+
+        if (context == CONTEXT_CELL) {
+            if (trigger_context_menu_callback(row, col)) {
+                return 1;
+            }
+        }
+        else if (context == CONTEXT_ROW_HEADER) {
+            if (trigger_context_menu_callback(row, -1)) {
+                return 1;
+            }
+        }
+    }
+    return Fl_Table::handle(event);
 }
 
 void FlatTable::draw_cell(TableContext context, int R, int C, int X, int Y, int W, int H) {
