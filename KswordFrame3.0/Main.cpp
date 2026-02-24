@@ -7,7 +7,6 @@
 #include "Fl.H"
 #include "Fl_Window.H"
 #include "Fl_Button.H"
-#include "Fl_Menu_Item.H"
 #include "fl_message.H"
 #include "kswordGUI/KswordStyle.h"
 
@@ -89,20 +88,19 @@ static std::string BuildRowText(FlatTable* table, int row) {
 void OnTableRowContextMenu(FlatTable* table, int row, int col, void* data) {
     (void)col;
     const char* tag = data ? static_cast<const char*>(data) : "Row menu";
-    Fl_Menu_Item menu[] = {
-        {"查看行信息", 0, nullptr, nullptr, 0},
-        {"复制该行", 0, nullptr, nullptr, 0},
-        {0}
-    };
+    int menu_x = 0;
+    int menu_y = 0;
+    if (table) {
+        table->context_menu_position(menu_x, menu_y);
+    }
 
-    const Fl_Menu_Item* picked = menu->popup(Fl::event_x_root(), Fl::event_y_root());
-    if (!picked || !picked->label()) {
+    int picked = KShowPopupMenu(menu_x, menu_y, { "查看行信息", "复制该行" });
+    if (picked < 0) {
         return;
     }
 
     std::string row_text = BuildRowText(table, row);
-    std::string label = picked->label();
-    if (label == "查看行信息") {
+    if (picked == 0) {
         std::string msg = std::string(tag) + " @ row " + std::to_string(row);
         if (!row_text.empty()) {
             msg += "\n" + row_text;
@@ -111,7 +109,7 @@ void OnTableRowContextMenu(FlatTable* table, int row, int col, void* data) {
         return;
     }
 
-    if (label == "复制该行" && !row_text.empty()) {
+    if (picked == 1 && !row_text.empty()) {
         Fl::copy(row_text.c_str(), static_cast<int>(row_text.size()), 1);
     }
 }
@@ -119,19 +117,18 @@ void OnTableRowContextMenu(FlatTable* table, int row, int col, void* data) {
 void OnTableCellContextMenu(FlatTable* table, int row, int col, void* data) {
     const char* tag = data ? static_cast<const char*>(data) : "Cell menu";
     std::string text = table ? table->cell(row, col) : "";
-    Fl_Menu_Item menu[] = {
-        {"查看单元格", 0, nullptr, nullptr, 0},
-        {"复制单元格", 0, nullptr, nullptr, 0},
-        {0}
-    };
+    int menu_x = 0;
+    int menu_y = 0;
+    if (table) {
+        table->context_menu_position(menu_x, menu_y);
+    }
 
-    const Fl_Menu_Item* picked = menu->popup(Fl::event_x_root(), Fl::event_y_root());
-    if (!picked || !picked->label()) {
+    int picked = KShowPopupMenu(menu_x, menu_y, { "查看单元格", "复制单元格" });
+    if (picked < 0) {
         return;
     }
 
-    std::string label = picked->label();
-    if (label == "查看单元格") {
+    if (picked == 0) {
         std::string msg = std::string(tag) + " @ (" + std::to_string(row) + ", " + std::to_string(col) + ")";
         if (!text.empty()) {
             msg += "\nvalue: " + text;
@@ -140,7 +137,7 @@ void OnTableCellContextMenu(FlatTable* table, int row, int col, void* data) {
         return;
     }
 
-    if (label == "复制单元格" && !text.empty()) {
+    if (picked == 1 && !text.empty()) {
         Fl::copy(text.c_str(), static_cast<int>(text.size()), 1);
     }
 }
@@ -201,8 +198,43 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     FlatButton* appendBtn = KCreateButton(680, 390, 90, 30, "追加", KBUTTON_LIGHT);
     appendBtn->callback(OnTextAppend, textBox);
 
-    FlatTable* table = KCreateTable(20, 430, 760, 320);
-    table->set_size(5, 3);
+    Fl_Group* radioGroup = KCreatePanel(20, 370, 340, 55, "单选按钮组");
+    radioGroup->begin();
+    Fl_Round_Button* radioA = KCreateRadioButton(30, 392, 80, 25, "方案A");
+    Fl_Round_Button* radioB = KCreateRadioButton(120, 392, 80, 25, "方案B");
+    Fl_Round_Button* radioC = KCreateRadioButton(210, 392, 80, 25, "方案C");
+    radioA->type(FL_RADIO_BUTTON);
+    radioB->type(FL_RADIO_BUTTON);
+    radioC->type(FL_RADIO_BUTTON);
+    radioA->setonly();
+    radioGroup->end();
+
+    Fl_Toggle_Button* toggle = KCreateToggleButton(380, 430, 140, 28, "切换按钮");
+
+    Fl_Tabs* tabs = KCreateTabs(20, 430, 760, 140, "标签页");
+    tabs->begin();
+    Fl_Group* tab1 = KCreateTabPage(20, 455, 760, 115, "Tab 1");
+    tab1->begin();
+    Fl_Box* tab1Text = KCreateText(30, 475, 300, 25, "标签页一：常用控件展示");
+    (void)tab1Text;
+    Fl_Choice* tabChoice = KCreateChoice(30, 505, 200, 28, "选项：");
+    KChoiceSetItems(tabChoice, { "Alpha", "Beta", "Gamma" }, 1);
+    tab1->end();
+
+    Fl_Group* tab2 = KCreateTabPage(20, 455, 760, 115, "Tab 2");
+    tab2->begin();
+    Fl_Scroll* tabScroll = KCreateScrollArea(30, 475, 300, 80, nullptr);
+    tabScroll->begin();
+    Fl_Box* scrollText = KCreateText(35, 480, 260, 25, "滚动区域内容示例");
+    FlatButton* scrollBtn = KCreateButton(35, 515, 120, 30, "滚动按钮", KBUTTON_LIGHT);
+    (void)scrollText;
+    (void)scrollBtn;
+    tabScroll->end();
+    tab2->end();
+    tabs->end();
+
+    FlatTable* table = KCreateTable(20, 580, 760, 320);
+    table->set_size(50, 3);
     table->col_width(0, 200);
     table->col_width(1, 200);
     table->col_width(2, 160);
@@ -231,7 +263,7 @@ void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
     table->set_cell_context_menu_callback(0, 2, OnTableCellContextMenu, (void*)"Cell callback");
 
     // 调整窗口大小以适配所有组件（避免内容被截断）
-    MainWindow->size(820, 780);
+    MainWindow->size(820, 940);
     MainWindow->redraw();
 }
 int AsyncMain(const std::vector<std::string>& args)

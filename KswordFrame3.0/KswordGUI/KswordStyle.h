@@ -75,6 +75,14 @@ public:
     void append_text(const char* text);
 };
 
+class FlatTabs : public Fl_Tabs {
+public:
+    FlatTabs(int x, int y, int w, int h, const char* label = nullptr);
+
+protected:
+    void draw_tab(int x1, int x2, int W, int H, Fl_Widget* o, int flags, int sel) override;
+};
+
 class FlatTable : public Fl_Table {
 public:
     typedef void (*ContextMenuCallback)(FlatTable* table, int row, int col, void* user_data);
@@ -92,6 +100,8 @@ private:
     std::vector<std::vector<ContextMenuBinding>> cell_context_menu_callbacks_;
     int row_height_;
     int col_width_;
+    int context_menu_x_;
+    int context_menu_y_;
     void ensure_size(int rows, int cols);
     bool trigger_context_menu_callback(int row, int col);
 
@@ -110,6 +120,7 @@ public:
     void set_col_width(int w);
     void set_row_context_menu_callback(int row, ContextMenuCallback callback, void* user_data = nullptr);
     void set_cell_context_menu_callback(int row, int col, ContextMenuCallback callback, void* user_data = nullptr);
+    void context_menu_position(int& x, int& y) const;
 };
 
 // 表格工厂函数：创建统一样式的扁平表格
@@ -125,6 +136,7 @@ Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label = nullptr
 Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label = nullptr);
 // 美化弹窗
 void KShowMessage(const char* title, const char* message);
+int KShowPopupMenu(int x, int y, const std::vector<std::string>& items);
 // ===================== 全局样式设置函数（主函数调用） =====================
 // 1. 创建扁平化按钮（前缀K以避免与其它命名冲突）
 FlatButton* KCreateButton(int x, int y, int w, int h, const char* label = nullptr,KButtonType type=KBUTTON_HEAVY);
@@ -146,6 +158,8 @@ Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* la
 Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label = nullptr);
 // 扁平标签页容器
 Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label = nullptr);
+Fl_Group* KCreateTabPage(int x, int y, int w, int h, const char* label = nullptr);
+Fl_Scroll* KCreateScrollArea(int x, int y, int w, int h, const char* label = nullptr);
 
 // 初始化全局背景/字体（替代原静态默认值）
 void InitFlatThemeGlobal();

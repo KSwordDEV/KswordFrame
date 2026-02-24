@@ -1,5 +1,6 @@
 ﻿#include "KswordStyle.h"
 #include "fl_draw.H"
+#include <cstdint>
 #include "Fl_Input.H"
 #include "Fl_Check_Button.H"
 #include "Fl_Slider.H"
@@ -251,29 +252,73 @@ Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* la
     toggle->labelcolor(COLOR_TEXT);
     toggle->labelfont(FL_HELVETICA);
     toggle->labelsize(12);
+    toggle->when(FL_WHEN_CHANGED | FL_WHEN_RELEASE);
     return toggle;
 }
 
 // 滚动容器工厂
 Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label) {
-    Fl_Scroll* scroll = new Fl_Scroll(x, y, w, h, label);
-    scroll->box(FL_FLAT_BOX);
-    scroll->color(COLOR_WINDOW_BG);
-    scroll->labelcolor(COLOR_TEXT);
-    scroll->labelfont(FL_HELVETICA);
-    scroll->labelsize(12);
-    return scroll;
+    return KCreateScrollArea(x, y, w, h, label);
 }
 
 // 标签页容器工厂
 Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label) {
-    Fl_Tabs* tabs = new Fl_Tabs(x, y, w, h, label);
+    Fl_Tabs* tabs = new FlatTabs(x, y, w, h, label);
     tabs->box(FL_FLAT_BOX);
     tabs->color(COLOR_WINDOW_BG);
     tabs->labelcolor(COLOR_TEXT);
     tabs->labelfont(FL_HELVETICA);
     tabs->labelsize(12);
     return tabs;
+}
+
+FlatTabs::FlatTabs(int x, int y, int w, int h, const char* label)
+    : Fl_Tabs(x, y, w, h, label) {
+    tab_align(FL_ALIGN_CENTER);
+}
+
+void FlatTabs::draw_tab(int x1, int x2, int W, int H, Fl_Widget* o, int flags, int sel) {
+    (void)flags;
+    if (!o || x2 <= x1) {
+        return;
+    }
+
+    int tab_w = x2 - x1;
+    int tab_y = y();
+    Fl_Color bg = sel ? COLOR_PRIMARY : COLOR_BACKGROUND;
+    Fl_Color text_color = sel ? FL_WHITE : COLOR_TEXT;
+
+    fl_push_clip(x1, tab_y, tab_w, H);
+    fl_color(bg);
+    fl_rectf(x1, tab_y, tab_w, H);
+
+    fl_color(COLOR_BORDER);
+    fl_rect(x1, tab_y, tab_w, H);
+
+    fl_color(text_color);
+    fl_font(o->labelfont(), o->labelsize());
+    fl_draw(o->label(), x1 + 8, tab_y, tab_w - 16, H, FL_ALIGN_CENTER);
+    fl_pop_clip();
+}
+
+Fl_Group* KCreateTabPage(int x, int y, int w, int h, const char* label) {
+    Fl_Group* tab = new Fl_Group(x, y, w, h, label);
+    tab->box(FL_FLAT_BOX);
+    tab->color(COLOR_WINDOW_BG);
+    tab->labelcolor(COLOR_TEXT);
+    tab->labelfont(FL_HELVETICA);
+    tab->labelsize(12);
+    return tab;
+}
+
+Fl_Scroll* KCreateScrollArea(int x, int y, int w, int h, const char* label) {
+    Fl_Scroll* scroll = new Fl_Scroll(x, y, w, h, label);
+    scroll->box(FL_BORDER_BOX);
+    scroll->color(COLOR_WINDOW_BG);
+    scroll->labelcolor(COLOR_TEXT);
+    scroll->labelfont(FL_HELVETICA);
+    scroll->labelsize(12);
+    return scroll;
 }
 
 static void CloseMessageCallback(Fl_Widget* widget, void* data) {
@@ -295,7 +340,7 @@ void KShowMessage(const char* title, const char* message) {
     msg.labelsize(12);
     msg.align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE);
 
-    FlatButton ok(130, 105, 100, 35, "确定", KBUTTON_HEAVY);
+    FlatButton ok(130, 105, 100, 35, u8"确定", KBUTTON_HEAVY);
     ok.callback(CloseMessageCallback, &dialog);
 
     dialog.end();
@@ -332,7 +377,9 @@ FlatTable::FlatTable(int x, int y, int w, int h, const char* label)
     row_context_menu_callbacks_(),
     cell_context_menu_callbacks_(),
     row_height_(24),
-    col_width_(120) {
+    col_width_(120),
+    context_menu_x_(0),
+    context_menu_y_(0) {
     this->cols(0);
     this->rows(0);
     this->col_header(1);
@@ -461,6 +508,11 @@ void FlatTable::set_cell_context_menu_callback(int row, int col, ContextMenuCall
     cell_context_menu_callbacks_[row][col].user_data = user_data;
 }
 
+void FlatTable::context_menu_position(int& x, int& y) const {
+    x = context_menu_x_;
+    y = context_menu_y_;
+}
+
 bool FlatTable::trigger_context_menu_callback(int row, int col) {
     if (row < 0 || row >= this->rows()) {
         return false;
@@ -491,6 +543,8 @@ void FlatTable::draw() {
 
 int FlatTable::handle(int event) {
     if (event == FL_PUSH && Fl::event_button() == FL_RIGHT_MOUSE) {
+        context_menu_x_ = Fl::event_x_root();
+        context_menu_y_ = Fl::event_y_root();
         int row = -1;
         int col = -1;
         ResizeFlag resize_flag = RESIZE_NONE;
@@ -508,6 +562,111 @@ int FlatTable::handle(int event) {
         }
     }
     return Fl_Table::handle(event);
+}
+
+namespace {
+struct PopupMenuState {
+    int selected = -1;
+    Fl_Window* window = nullptr;
+};
+
+class PopupMenuWindow : public Fl_Window {
+public:
+    explicit PopupMenuWindow(int x, int y, int w, int h)
+        : Fl_Window(x, y, w, h) {
+    }
+
+    int handle(int event) override {
+        if (event == FL_PUSH) {
+            int ex = Fl::event_x_root();
+            int ey = Fl::event_y_root();
+            if (ex < x() || ex >= x() + w() || ey < y() || ey >= y() + h()) {
+                hide();
+                return 1;
+            }
+        }
+        return Fl_Window::handle(event);
+    }
+};
+
+static void PopupMenuItemCallback(Fl_Widget* widget, void* data) {
+    PopupMenuState* state = static_cast<PopupMenuState*>(data);
+    if (!state || !state->window) {
+        return;
+    }
+    state->selected = static_cast<int>(reinterpret_cast<intptr_t>(widget->user_data()));
+    state->window->hide();
+}
+}
+
+int KShowPopupMenu(int x, int y, const std::vector<std::string>& items) {
+    if (items.empty()) {
+        return -1;
+    }
+
+    const int item_height = 28;
+    const int padding_x = 12;
+    const int padding_y = 0;
+    fl_font(FL_HELVETICA, 12);
+
+    int max_label_width = 0;
+    for (const auto& item : items) {
+        int width = static_cast<int>(fl_width(item.c_str()));
+        if (width > max_label_width) {
+            max_label_width = width;
+        }
+    }
+
+    int menu_width = max_label_width + padding_x * 2 + 16;
+    int menu_height = static_cast<int>(items.size()) * item_height + padding_y * 2;
+
+    int screen_x = 0;
+    int screen_y = 0;
+    int screen_w = 0;
+    int screen_h = 0;
+    Fl::screen_xywh(screen_x, screen_y, screen_w, screen_h, x, y);
+    if (x + menu_width > screen_x + screen_w) {
+        x = screen_x + screen_w - menu_width;
+    }
+    if (y + menu_height > screen_y + screen_h) {
+        y = screen_y + screen_h - menu_height;
+    }
+    if (x < screen_x) {
+        x = screen_x;
+    }
+    if (y < screen_y) {
+        y = screen_y;
+    }
+
+    PopupMenuWindow menu_window(x, y, menu_width, menu_height);
+    menu_window.border(0);
+    menu_window.box(FL_BORDER_BOX);
+    menu_window.color(FL_WHITE);
+    menu_window.set_modal();
+
+    PopupMenuState state;
+    state.window = &menu_window;
+
+    menu_window.begin();
+    int top = padding_y;
+    for (size_t i = 0; i < items.size(); ++i) {
+        FlatButton* btn = new FlatButton(0, top, menu_width, item_height, items[i].c_str(), KBUTTON_LIGHT);
+        btn->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        btn->when(FL_WHEN_RELEASE);
+        btn->user_data(reinterpret_cast<void*>(static_cast<intptr_t>(i)));
+        btn->callback(PopupMenuItemCallback, &state);
+        top += item_height;
+    }
+    menu_window.end();
+
+    menu_window.show();
+    Fl::grab(&menu_window);
+    while (menu_window.shown()) {
+        Fl::wait();
+    }
+    Fl::grab(nullptr);
+
+    return state.selected;
 }
 
 void FlatTable::draw_cell(TableContext context, int R, int C, int X, int Y, int W, int H) {
