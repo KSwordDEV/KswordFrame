@@ -81,6 +81,7 @@ public:
 
 protected:
     void draw_tab(int x1, int x2, int W, int H, Fl_Widget* o, int flags, int sel) override;
+    void draw() override;
 };
 
 class FlatTable : public Fl_Table {

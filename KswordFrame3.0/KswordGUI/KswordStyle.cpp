@@ -285,8 +285,9 @@ void FlatTabs::draw_tab(int x1, int x2, int W, int H, Fl_Widget* o, int flags, i
 
     int tab_w = x2 - x1;
     int tab_y = y();
-    Fl_Color bg = sel ? COLOR_PRIMARY : COLOR_BACKGROUND;
-    Fl_Color text_color = sel ? FL_WHITE : COLOR_TEXT;
+    bool is_selected = (o == value());
+    Fl_Color bg = is_selected ? COLOR_PRIMARY : COLOR_BACKGROUND;
+    Fl_Color text_color = is_selected ? FL_WHITE : COLOR_TEXT;
 
     fl_push_clip(x1, tab_y, tab_w, H);
     fl_color(bg);
@@ -299,6 +300,16 @@ void FlatTabs::draw_tab(int x1, int x2, int W, int H, Fl_Widget* o, int flags, i
     fl_font(o->labelfont(), o->labelsize());
     fl_draw(o->label(), x1 + 8, tab_y, tab_w - 16, H, FL_ALIGN_CENTER);
     fl_pop_clip();
+}
+
+void FlatTabs::draw() {
+    Fl_Tabs::draw();
+    int tab_h = tab_height();
+    if (tab_h > 0) {
+        int line_y = y() + tab_h - 1;
+        fl_color(COLOR_WINDOW_BG);
+        fl_rectf(x(), line_y, w(), 2);
+    }
 }
 
 Fl_Group* KCreateTabPage(int x, int y, int w, int h, const char* label) {
