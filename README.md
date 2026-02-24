@@ -1,96 +1,96 @@
 # KswordFrame3.0
 
-±¾ÏîÄ¿Ìá¹©Ò»×é `KCreate*` ¹¤³§º¯Êı£¬ÓÃÓÚÍ³Ò»Éú³É±âÆ½»¯·ç¸ñ¿Ø¼ş¡£ËùÓĞ¿Ø¼şÄ¬ÈÏÊ¹ÓÃÎ¢ÈíÑÅºÚ×ÖÌåÓëÍ³Ò»ÅäÉ«£¨Ïê¼û `KswordStyle.h` ÖĞÑÕÉ«³£Á¿ËµÃ÷£©¡£
+æœ¬é¡¹ç›®æä¾›ä¸€ç»„ `KCreate*` å·¥å‚å‡½æ•°ï¼Œç”¨äºç»Ÿä¸€ç”Ÿæˆæ‰å¹³åŒ–é£æ ¼æ§ä»¶ã€‚æ‰€æœ‰æ§ä»¶é»˜è®¤ä½¿ç”¨å¾®è½¯é›…é»‘å­—ä½“ä¸ç»Ÿä¸€é…è‰²ï¼ˆè¯¦è§ `KswordStyle.h` ä¸­é¢œè‰²å¸¸é‡è¯´æ˜ï¼‰ã€‚
 
-## ¿ìËÙÊ¹ÓÃ
+## å¿«é€Ÿä½¿ç”¨
 
-ÔÚ³õÊ¼»¯Ê±µ÷ÓÃÈ«¾ÖÑùÊ½º¯Êı£º
+åœ¨åˆå§‹åŒ–æ—¶è°ƒç”¨å…¨å±€æ ·å¼å‡½æ•°ï¼š
 
-- `InitFlatThemeGlobal()`£ºÉèÖÃ×ÖÌåÎªÎ¢ÈíÑÅºÚ²¢³õÊ¼»¯È«¾Ö×ÖÌåÑÕÉ«¡£
-- `SetWindowStyle(Fl_Window* win)`£ºÉèÖÃ´°¿Ú±³¾°ÓëÎÄ×ÖÑÕÉ«£¨Ê¹ÓÃÍ³Ò»±³¾°É«£©¡£
+- `InitFlatThemeGlobal()`ï¼šè®¾ç½®å­—ä½“ä¸ºå¾®è½¯é›…é»‘å¹¶åˆå§‹åŒ–å…¨å±€å­—ä½“é¢œè‰²ã€‚
+- `SetWindowStyle(Fl_Window* win)`ï¼šè®¾ç½®çª—å£èƒŒæ™¯ä¸æ–‡å­—é¢œè‰²ï¼ˆä½¿ç”¨ç»Ÿä¸€èƒŒæ™¯è‰²ï¼‰ã€‚
 
-## ×é¼ş¹¤³§º¯Êı
+## ç»„ä»¶å·¥å‚å‡½æ•°
 
-### °´Å¥
+### æŒ‰é’®
 
 - `FlatButton* KCreateButton(int x, int y, int w, int h, const char* label, KButtonType type)`
-- `type`£º`KBUTTON_HEAVY` / `KBUTTON_LIGHT` / `KBUTTON_SIMPLE`
+- `type`ï¼š`KBUTTON_HEAVY` / `KBUTTON_LIGHT` / `KBUTTON_SIMPLE`
 
-### ÊäÈë¿ò
+### è¾“å…¥æ¡†
 
 - `Fl_Input* KCreateInput(int x, int y, int w, int h, const char* label)`
 
-### ¸´Ñ¡¿ò
+### å¤é€‰æ¡†
 
 - `Fl_Check_Button* KCreateCheckBox(int x, int y, int w, int h, const char* label)`
 
-### »¬¿é
+### æ»‘å—
 
 - `FlatSlider* KCreateSlider(int x, int y, int w, int h)`
 
-### µ¥Ñ¡°´Å¥
+### å•é€‰æŒ‰é’®
 
 - `Fl_Round_Button* KCreateRadioButton(int x, int y, int w, int h, const char* label)`
 
-### ÇĞ»»°´Å¥
+### åˆ‡æ¢æŒ‰é’®
 
 - `Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* label)`
 
-### ¹ö¶¯ÈİÆ÷
+### æ»šåŠ¨å®¹å™¨
 
 - `Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label)`
 
-### ±êÇ©Ò³ÈİÆ÷
+### æ ‡ç­¾é¡µå®¹å™¨
 
 - `Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label)`
 
-### ÎÄ±¾
+### æ–‡æœ¬
 
 - `Fl_Box* KCreateText(int x, int y, int w, int h, const char* label)`
 
-### Ãæ°å£¨ÈİÆ÷£©
+### é¢æ¿ï¼ˆå®¹å™¨ï¼‰
 
 - `Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label)`
 
-### ÏÂÀ­Ñ¡Ôñ
+### ä¸‹æ‹‰é€‰æ‹©
 
 - `Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label)`
 - `void KChoiceSetItems(Fl_Choice* choice, const std::vector<std::string>& items, int selected)`
 
-### Ö»¶ÁÊä³ö
+### åªè¯»è¾“å‡º
 
 - `Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label)`
 
-### ½ø¶ÈÌõ
+### è¿›åº¦æ¡
 
 - `Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label)`
 
-### ±í¸ñ
+### è¡¨æ ¼
 
 - `FlatTable* KCreateTable(int x, int y, int w, int h, const char* label)`
-- ³£ÓÃ½Ó¿Ú£º
+- å¸¸ç”¨æ¥å£ï¼š
   - `set_size(rows, cols)`
   - `set_col_header_label(col, text)`
   - `set_cell(row, col, text)`
 
-### ¶àĞĞÎÄ±¾¿ò£¨¿É±à¼­£©
+### å¤šè¡Œæ–‡æœ¬æ¡†ï¼ˆå¯ç¼–è¾‘ï¼‰
 
 - `FlatTextBox* KCreateTextBox(int x, int y, int w, int h, const char* label)`
-- ¶îÍâ½Ó¿Ú£º
-  - `clear_current_line()`£ºÇåÀíµ±Ç°ĞĞ
-  - `clear_previous_line()`£ºÇåÀíÉÏÒ»ĞĞ
-  - `clear_all()`£ºÇå¿ÕÈ«ÎÄ±¾¿ò
-  - `append_text(const char* text)`£º×·¼Ó×Ö·û´®
+- é¢å¤–æ¥å£ï¼š
+  - `clear_current_line()`ï¼šæ¸…ç†å½“å‰è¡Œ
+  - `clear_previous_line()`ï¼šæ¸…ç†ä¸Šä¸€è¡Œ
+  - `clear_all()`ï¼šæ¸…ç©ºå…¨æ–‡æœ¬æ¡†
+  - `append_text(const char* text)`ï¼šè¿½åŠ å­—ç¬¦ä¸²
 
-## ÃÀ»¯µ¯´°
+## ç¾åŒ–å¼¹çª—
 
 - `void KShowMessage(const char* title, const char* message)`
 
-ÓÃÓÚÌæ´ú `fl_message`£¬Ìá¹©Í³Ò»±âÆ½·ç¸ñµ¯´°¡£
+ç”¨äºæ›¿ä»£ `fl_message`ï¼Œæä¾›ç»Ÿä¸€æ‰å¹³é£æ ¼å¼¹çª—ã€‚
 
-## Ê¾Àı
+## ç¤ºä¾‹
 
-Ê¾Àı¼û `Main.cpp` ÖĞ `GuiInitMain`£º
-- Ãæ°å¡¢ÏÂÀ­¿ò¡¢Ö»¶ÁÊä³ö¡¢½ø¶ÈÌõ
-- ¶àĞĞÎÄ±¾¿ò + ÇåÀí/×·¼Ó°´Å¥
-- ±í¸ñÓë»ù´¡¿Ø¼ş
+ç¤ºä¾‹è§ `Main.cpp` ä¸­ `GuiInitMain`ï¼š
+- é¢æ¿ã€ä¸‹æ‹‰æ¡†ã€åªè¯»è¾“å‡ºã€è¿›åº¦æ¡
+- å¤šè¡Œæ–‡æœ¬æ¡† + æ¸…ç†/è¿½åŠ æŒ‰é’®
+- è¡¨æ ¼ä¸åŸºç¡€æ§ä»¶

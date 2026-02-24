@@ -1,10 +1,10 @@
 #ifndef FLTK_FLAT_THEME_H
 #define FLTK_FLAT_THEME_H
 
-// ½ûÓÃ FLTK ÆúÓÃ½Ó¿Ú¸æ¾¯£¬±ÜÃâÔÚÑÏ¸ñ±àÒëÉèÖÃÏÂ±äÎª´íÎó
+// ç¦ç”¨ FLTK å¼ƒç”¨æ¥å£å‘Šè­¦ï¼Œé¿å…åœ¨ä¸¥æ ¼ç¼–è¯‘è®¾ç½®ä¸‹å˜ä¸ºé”™è¯¯
 #define FL_NO_DEPRECATED
 
-// ¼æÈİÀÏ°æ±¾FLTKµÄÍ·ÎÄ¼ş¸ñÊ½£¨ÎŞ<>¡¢ÎŞFL/£©
+// å…¼å®¹è€ç‰ˆæœ¬FLTKçš„å¤´æ–‡ä»¶æ ¼å¼ï¼ˆæ— <>ã€æ— FL/ï¼‰
 #include "Fl.H"
 #include "Fl_Window.H"
 #include "Fl_Button.H"
@@ -26,38 +26,38 @@
 #include <string>
 #include <algorithm>
 
-// ===================== È«¾ÖÑÕÉ«³£Á¿£¨ºê¶¨Òå£¬¼æÈİËùÓĞ°æ±¾£© =====================
-// ¹æ·¶£º
-// - COLOR_WINDOW_BG: ´°¿Ú/Ò³Ãæ±³¾°É«£¨ÏÖÔÚÓëÃæ°å±³¾°Ò»ÖÂ£©
-// - COLOR_BACKGROUND: Ãæ°å/·ÖÇø±³¾°É«
-// - COLOR_TEXT: Ö÷ÎÄ×ÖÑÕÉ«
-// - COLOR_BORDER/COLOR_BORDER_BLUE/COLOR_BORDER_BLACK: ±ß¿òÉ«
-// - COLOR_PRIMARY ÏµÁĞ£ºÖ÷É«ÓëÇ¿µ÷É«
+// ===================== å…¨å±€é¢œè‰²å¸¸é‡ï¼ˆå®å®šä¹‰ï¼Œå…¼å®¹æ‰€æœ‰ç‰ˆæœ¬ï¼‰ =====================
+// è§„èŒƒï¼š
+// - COLOR_WINDOW_BG: çª—å£/é¡µé¢èƒŒæ™¯è‰²ï¼ˆç°åœ¨ä¸é¢æ¿èƒŒæ™¯ä¸€è‡´ï¼‰
+// - COLOR_BACKGROUND: é¢æ¿/åˆ†åŒºèƒŒæ™¯è‰²
+// - COLOR_TEXT: ä¸»æ–‡å­—é¢œè‰²
+// - COLOR_BORDER/COLOR_BORDER_BLUE/COLOR_BORDER_BLACK: è¾¹æ¡†è‰²
+// - COLOR_PRIMARY ç³»åˆ—ï¼šä¸»è‰²ä¸å¼ºè°ƒè‰²
 #define COLOR_PRIMARY        fl_rgb_color(0, 100, 251)   // #0064fb
-#define COLOR_PRIMARY_LIGHT  fl_rgb_color(30, 120, 255)  // ĞüÍ£É«
-#define COLOR_PRIMARY_DARK   fl_rgb_color(0, 80, 200)    // °´ÏÂÉ«
-#define COLOR_BACKGROUND     fl_rgb_color(248, 249, 250) // Ãæ°å±³¾°
-#define COLOR_WINDOW_BG      COLOR_BACKGROUND            // ´°¿Ú±³¾°£¨Í³Ò»ÎªÃæ°å±³¾°£©
-#define COLOR_TEXT           fl_rgb_color(33, 33, 33)    // ÎÄ±¾É«
-#define COLOR_BORDER         fl_rgb_color(220, 220, 220) // ±ß¿òÉ«
-#define COLOR_BORDER_BLUE    COLOR_PRIMARY               // À¶É«±ß¿ò£¨LIGHT°´Å¥£©
-#define COLOR_BORDER_BLACK   fl_rgb_color(0, 0, 0)       // ºÚÉ«±ß¿ò£¨SIMPLE°´Å¥£©
-#define COLOR_PUSHED_DOWN    fl_rgb_color(200, 200, 200) // °´ÏÂÌ¬±³¾°É«
+#define COLOR_PRIMARY_LIGHT  fl_rgb_color(30, 120, 255)  // æ‚¬åœè‰²
+#define COLOR_PRIMARY_DARK   fl_rgb_color(0, 80, 200)    // æŒ‰ä¸‹è‰²
+#define COLOR_BACKGROUND     fl_rgb_color(248, 249, 250) // é¢æ¿èƒŒæ™¯
+#define COLOR_WINDOW_BG      COLOR_BACKGROUND            // çª—å£èƒŒæ™¯ï¼ˆç»Ÿä¸€ä¸ºé¢æ¿èƒŒæ™¯ï¼‰
+#define COLOR_TEXT           fl_rgb_color(33, 33, 33)    // æ–‡æœ¬è‰²
+#define COLOR_BORDER         fl_rgb_color(220, 220, 220) // è¾¹æ¡†è‰²
+#define COLOR_BORDER_BLUE    COLOR_PRIMARY               // è“è‰²è¾¹æ¡†ï¼ˆLIGHTæŒ‰é’®ï¼‰
+#define COLOR_BORDER_BLACK   fl_rgb_color(0, 0, 0)       // é»‘è‰²è¾¹æ¡†ï¼ˆSIMPLEæŒ‰é’®ï¼‰
+#define COLOR_PUSHED_DOWN    fl_rgb_color(200, 200, 200) // æŒ‰ä¸‹æ€èƒŒæ™¯è‰²
 
-// ===================== °´Å¥ÀàĞÍÃ¶¾Ù =====================
+// ===================== æŒ‰é’®ç±»å‹æšä¸¾ =====================
 typedef enum {
-    KBUTTON_HEAVY,    // ¼ÓÖØ°´Å¥£ºÀ¶µ×°××Ö
-    KBUTTON_LIGHT,    // ÆÕÍ¨°´Å¥£º°×µ×+À¶±ß¿ò+À¶×Ö
-    KBUTTON_SIMPLE    // ¼òµ¥°´Å¥£º°×µ×+ºÚ±ß¿ò+ºÚ×Ö
+    KBUTTON_HEAVY,    // åŠ é‡æŒ‰é’®ï¼šè“åº•ç™½å­—
+    KBUTTON_LIGHT,    // æ™®é€šæŒ‰é’®ï¼šç™½åº•+è“è¾¹æ¡†+è“å­—
+    KBUTTON_SIMPLE    // ç®€å•æŒ‰é’®ï¼šç™½åº•+é»‘è¾¹æ¡†+é»‘å­—
 } KButtonType;
 
-// ===================== ×Ô¶¨Òå±âÆ½»¯°´Å¥Àà£¨ºËĞÄ½»»¥£© =====================
+// ===================== è‡ªå®šä¹‰æ‰å¹³åŒ–æŒ‰é’®ç±»ï¼ˆæ ¸å¿ƒäº¤äº’ï¼‰ =====================
 class FlatButton : public Fl_Button {
 private:
-    KButtonType btn_type_; // °´Å¥ÑùÊ½ÀàĞÍ
+    KButtonType btn_type_; // æŒ‰é’®æ ·å¼ç±»å‹
 public:
     FlatButton(int x, int y, int w, int h, const char* label = nullptr,KButtonType type=KBUTTON_HEAVY);
-    void draw() override; // ÖØÔØ»æÖÆº¯ÊıÊµÏÖ±âÆ½»¯×´Ì¬
+    void draw() override; // é‡è½½ç»˜åˆ¶å‡½æ•°å®ç°æ‰å¹³åŒ–çŠ¶æ€
 };
 
 class FlatSlider : public Fl_Slider {
@@ -96,44 +96,44 @@ public:
     void set_col_width(int w);
 };
 
-// ±í¸ñ¹¤³§º¯Êı£º´´½¨Í³Ò»ÑùÊ½µÄ±âÆ½±í¸ñ
+// è¡¨æ ¼å·¥å‚å‡½æ•°ï¼šåˆ›å»ºç»Ÿä¸€æ ·å¼çš„æ‰å¹³è¡¨æ ¼
 FlatTable* KCreateTable(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½Ãæ°å£¨ÈİÆ÷£©
+// æ‰å¹³é¢æ¿ï¼ˆå®¹å™¨ï¼‰
 Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½ÏÂÀ­Ñ¡Ôñ
+// æ‰å¹³ä¸‹æ‹‰é€‰æ‹©
 Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label = nullptr);
 void KChoiceSetItems(Fl_Choice* choice, const std::vector<std::string>& items, int selected = 0);
-// ±âÆ½Ö»¶ÁÎÄ±¾Êä³ö
+// æ‰å¹³åªè¯»æ–‡æœ¬è¾“å‡º
 Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½½ø¶ÈÌõ
+// æ‰å¹³è¿›åº¦æ¡
 Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label = nullptr);
-// ÃÀ»¯µ¯´°
+// ç¾åŒ–å¼¹çª—
 void KShowMessage(const char* title, const char* message);
-// ===================== È«¾ÖÑùÊ½ÉèÖÃº¯Êı£¨Ö÷º¯Êıµ÷ÓÃ£© =====================
-// 1. ´´½¨±âÆ½»¯°´Å¥£¨Ç°×ºKÒÔ±ÜÃâÓëÆäËüÃüÃû³åÍ»£©
+// ===================== å…¨å±€æ ·å¼è®¾ç½®å‡½æ•°ï¼ˆä¸»å‡½æ•°è°ƒç”¨ï¼‰ =====================
+// 1. åˆ›å»ºæ‰å¹³åŒ–æŒ‰é’®ï¼ˆå‰ç¼€Kä»¥é¿å…ä¸å…¶å®ƒå‘½åå†²çªï¼‰
 FlatButton* KCreateButton(int x, int y, int w, int h, const char* label = nullptr,KButtonType type=KBUTTON_HEAVY);
-// 2. ´´½¨±âÆ½»¯ÊäÈë¿ò
+// 2. åˆ›å»ºæ‰å¹³åŒ–è¾“å…¥æ¡†
 Fl_Input* KCreateInput(int x, int y, int w, int h, const char* label = nullptr);
-// 3. ´´½¨±âÆ½»¯¸´Ñ¡¿ò
+// 3. åˆ›å»ºæ‰å¹³åŒ–å¤é€‰æ¡†
 Fl_Check_Button* KCreateCheckBox(int x, int y, int w, int h, const char* label = nullptr);
-// 4. ´´½¨±âÆ½»¯»¬¿é
+// 4. åˆ›å»ºæ‰å¹³åŒ–æ»‘å—
 FlatSlider* KCreateSlider(int x, int y, int w, int h);
-// 5. ´´½¨±âÆ½»¯¾²Ì¬ÎÄ±¾
+// 5. åˆ›å»ºæ‰å¹³åŒ–é™æ€æ–‡æœ¬
 Fl_Box* KCreateText(int x, int y, int w, int h, const char* label = nullptr);
-// 6. ´´½¨±âÆ½»¯¶àĞĞÎÄ±¾¿ò
+// 6. åˆ›å»ºæ‰å¹³åŒ–å¤šè¡Œæ–‡æœ¬æ¡†
 FlatTextBox* KCreateTextBox(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½µ¥Ñ¡°´Å¥
+// æ‰å¹³å•é€‰æŒ‰é’®
 Fl_Round_Button* KCreateRadioButton(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½ÇĞ»»°´Å¥
+// æ‰å¹³åˆ‡æ¢æŒ‰é’®
 Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½¹ö¶¯ÈİÆ÷
+// æ‰å¹³æ»šåŠ¨å®¹å™¨
 Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label = nullptr);
-// ±âÆ½±êÇ©Ò³ÈİÆ÷
+// æ‰å¹³æ ‡ç­¾é¡µå®¹å™¨
 Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label = nullptr);
 
-// ³õÊ¼»¯È«¾Ö±³¾°/×ÖÌå£¨Ìæ´úÔ­¾²Ì¬Ä¬ÈÏÖµ£©
+// åˆå§‹åŒ–å…¨å±€èƒŒæ™¯/å­—ä½“ï¼ˆæ›¿ä»£åŸé™æ€é»˜è®¤å€¼ï¼‰
 void InitFlatThemeGlobal();
-// ¸ø´°¿ÚÉèÖÃ±âÆ½»¯ÑùÊ½
+// ç»™çª—å£è®¾ç½®æ‰å¹³åŒ–æ ·å¼
 void SetWindowStyle(Fl_Window* win);
 
 #endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H#endif // FLTK_FLAT_THEME_H
