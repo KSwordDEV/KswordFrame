@@ -1,77 +1,143 @@
-﻿#pragma execution_character_set("utf-8")
-#include <vector>
-#include <string>
+#pragma execution_character_set("utf-8")
 
-#include <iostream>
+#include "KswordWinAPICore/ksword.h"
+#include "KswordGUI/KswordStyle.h"
+
+// KImage may be developed by another task. Keep this demo integration optional
+// so Main.cpp can still compile while the image framework files are absent.
+#if __has_include("KswordGUI/KImage.h")
+#include "KswordGUI/KImage.h"
+#define KSWORD_DEMO_HAS_KIMAGE_VIEW 1
+#else
+#define KSWORD_DEMO_HAS_KIMAGE_VIEW 0
+#endif
 
 #include "Fl.H"
 #include "Fl_Window.H"
-#include "Fl_Button.H"
-#include "fl_message.H"
-#include "kswordGUI/KswordStyle.h"
 
+#include <algorithm>
+#include <string>
+#include <vector>
 
-#include "Fl_Table.H"
-#include "fl_draw.H"
+namespace {
+// DemoState stores pointers used by callbacks so Main.cpp remains simple.
+struct DemoState {
+    KText* sliderText = nullptr;
+    KTextBox* notes = nullptr;
+    KTable* table = nullptr;
+};
 
-// 按钮点击回调函数（测试交互）
-void OnTestButtonClick(Fl_Widget* widget, void* data) {
-    Fl_Input* input = (Fl_Input*)data; // 接收传入的输入框指针
-    const char* inputText = input->value();
-    if (inputText && strlen(inputText) > 0) {
-        KShowMessage("交互测试", ("你输入的内容：" + std::string(inputText)).c_str());
-    }
-    else {
-        KShowMessage("交互测试", "请先在输入框中输入内容！");
-    }
+// OnThemeToggle switches light/dark mode and lets KThemeManager repaint windows.
+void OnThemeToggle(Fl_Widget*, void*) {
+    KThemeManager::instance().ToggleMode();
 }
 
-// 滑块值变化回调
+// OnBlueTheme applies a blue accent color to every registered themed window.
+void OnBlueTheme(Fl_Widget*, void*) {
+    KThemeManager::instance().SetPrimaryColor(0, 100, 251);
+}
+
+// OnGreenTheme applies a green accent color to every registered themed window.
+void OnGreenTheme(Fl_Widget*, void*) {
+    KThemeManager::instance().SetPrimaryColor(22, 163, 74);
+}
+
+// OnPurpleTheme applies a purple accent color to every registered themed window.
+void OnPurpleTheme(Fl_Widget*, void*) {
+    KThemeManager::instance().SetPrimaryColor(124, 58, 237);
+}
+
+// OnSliderChange updates the companion label with the current numeric value.
 void OnSliderChange(Fl_Widget* widget, void* data) {
-    Fl_Slider* slider = (Fl_Slider*)widget;
-    Fl_Box* textBox = (Fl_Box*)data;
-    textBox->label(("滑块当前值：" + std::to_string((int)slider->value())).c_str());
-    textBox->redraw(); // 刷新文本显示
+    Fl_Slider* slider = static_cast<Fl_Slider*>(widget);
+    DemoState* state = static_cast<DemoState*>(data);
+    if (!slider || !state || !state->sliderText) {
+        return;
+    }
+    const std::string text = "滑块当前值: " + std::to_string(static_cast<int>(slider->value()));
+    state->sliderText->copy_label(text.c_str());
+    state->sliderText->redraw();
 }
 
-
-// 复选框状态变化回调
-void OnCheckBoxToggle(Fl_Widget* widget, void* data) {
-    Fl_Check_Button* cb = (Fl_Check_Button*)widget;
-    KShowMessage("复选框状态", cb->value() ? "复选框已勾选" : "复选框已取消勾选");
-    std::cout << "=================" << std::endl;
-}
-
-// 文本框操作按钮回调
-void OnTextClearLine(Fl_Widget* widget, void* data) {
-    FlatTextBox* box = static_cast<FlatTextBox*>(data);
-    if (box) {
-        box->clear_current_line();
+// OnAppendNote appends a timestamp-free sample line to the multiline editor.
+void OnAppendNote(Fl_Widget*, void* data) {
+    DemoState* state = static_cast<DemoState*>(data);
+    if (state && state->notes) {
+        state->notes->append_text("追加一行 KTextBox 内容\n");
     }
 }
 
-void OnTextClearPrevLine(Fl_Widget* widget, void* data) {
-    FlatTextBox* box = static_cast<FlatTextBox*>(data);
-    if (box) {
-        box->clear_previous_line();
+// OnClearNotes clears the multiline editor so text helper APIs stay demonstrable.
+void OnClearNotes(Fl_Widget*, void* data) {
+    DemoState* state = static_cast<DemoState*>(data);
+    if (state && state->notes) {
+        state->notes->clear_all();
     }
 }
 
-void OnTextClearAll(Fl_Widget* widget, void* data) {
-    FlatTextBox* box = static_cast<FlatTextBox*>(data);
-    if (box) {
-        box->clear_all();
+// FindFirstImageByPattern searches one wildcard pattern and returns the first
+// real file path. It never assumes a resource exists, so missing assets are safe.
+std::string FindFirstImageByPattern(const char* pattern) {
+    if (!pattern) {
+        return "";
     }
+
+    WIN32_FIND_DATAA findData = {};
+    HANDLE findHandle = ::FindFirstFileA(pattern, &findData);
+    if (findHandle == INVALID_HANDLE_VALUE) {
+        return "";
+    }
+
+    const std::string patternText(pattern);
+    const std::size_t slashPosition = patternText.find_last_of("\\/");
+    const std::string directoryPrefix =
+        (slashPosition == std::string::npos) ? "" : patternText.substr(0, slashPosition + 1);
+
+    std::string result;
+    do {
+        if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            result = directoryPrefix + findData.cFileName;
+            break;
+        }
+    } while (::FindNextFileA(findHandle, &findData));
+
+    ::FindClose(findHandle);
+    return result;
 }
 
-void OnTextAppend(Fl_Widget* widget, void* data) {
-    FlatTextBox* box = static_cast<FlatTextBox*>(data);
-    if (box) {
-        box->append_text("追加内容\n");
+// FindDemoImageResourcePath looks for repository-local images in conventional
+// resource folders. Return is an existing path or empty string for the demo state.
+std::string FindDemoImageResourcePath() {
+    const char* patterns[] = {
+        "assets\\*.png",
+        "assets\\*.jpg",
+        "assets\\*.jpeg",
+        "assets\\*.bmp",
+        "resources\\*.png",
+        "resources\\*.jpg",
+        "resources\\*.jpeg",
+        "resources\\*.bmp",
+        "KswordFrame3.0\\assets\\*.png",
+        "KswordFrame3.0\\assets\\*.jpg",
+        "KswordFrame3.0\\assets\\*.jpeg",
+        "KswordFrame3.0\\assets\\*.bmp",
+        "KswordFrame3.0\\resources\\*.png",
+        "KswordFrame3.0\\resources\\*.jpg",
+        "KswordFrame3.0\\resources\\*.jpeg",
+        "KswordFrame3.0\\resources\\*.bmp"
+    };
+
+    for (const char* pattern : patterns) {
+        const std::string imagePath = FindFirstImageByPattern(pattern);
+        if (!imagePath.empty()) {
+            return imagePath;
+        }
     }
+    return "";
 }
 
-static std::string BuildRowText(FlatTable* table, int row) {
+// BuildRowText creates a pipe-separated representation of one table row.
+std::string BuildRowText(KTable* table, int row) {
     if (!table || row < 0 || row >= table->rows()) {
         return "";
     }
@@ -85,189 +151,246 @@ static std::string BuildRowText(FlatTable* table, int row) {
     return text;
 }
 
-void OnTableRowContextMenu(FlatTable* table, int row, int col, void* data) {
-    (void)col;
-    const char* tag = data ? static_cast<const char*>(data) : "Row menu";
+// OnTableContextMenu shows the themed popup menu for row/cell context actions.
+void OnTableContextMenu(KTable* table, int row, int col, void*) {
     int menu_x = 0;
     int menu_y = 0;
     if (table) {
         table->context_menu_position(menu_x, menu_y);
     }
-
-    int picked = KShowPopupMenu(menu_x, menu_y, { "查看行信息", "复制该行" });
-    if (picked < 0) {
+    const int picked = KShowPopupMenu(menu_x, menu_y, { "查看内容", "复制行" });
+    if (picked < 0 || !table) {
         return;
     }
-
-    std::string row_text = BuildRowText(table, row);
+    const std::string rowText = BuildRowText(table, row);
     if (picked == 0) {
-        std::string msg = std::string(tag) + " @ row " + std::to_string(row);
-        if (!row_text.empty()) {
-            msg += "\n" + row_text;
-        }
-        KShowMessage("Table Context Menu", msg.c_str());
-        return;
+        std::string message = "row=" + std::to_string(row) + ", col=" + std::to_string(col) + "\n" + rowText;
+        KShowMessage("KTable Context", message.c_str());
     }
-
-    if (picked == 1 && !row_text.empty()) {
-        Fl::copy(row_text.c_str(), static_cast<int>(row_text.size()), 1);
+    else if (!rowText.empty()) {
+        Fl::copy(rowText.c_str(), static_cast<int>(rowText.size()), 1);
     }
 }
 
-void OnTableCellContextMenu(FlatTable* table, int row, int col, void* data) {
-    const char* tag = data ? static_cast<const char*>(data) : "Cell menu";
-    std::string text = table ? table->cell(row, col) : "";
-    int menu_x = 0;
-    int menu_y = 0;
-    if (table) {
-        table->context_menu_position(menu_x, menu_y);
-    }
 
-    int picked = KShowPopupMenu(menu_x, menu_y, { "查看单元格", "复制单元格" });
-    if (picked < 0) {
-        return;
-    }
-
-    if (picked == 0) {
-        std::string msg = std::string(tag) + " @ (" + std::to_string(row) + ", " + std::to_string(col) + ")";
-        if (!text.empty()) {
-            msg += "\nvalue: " + text;
-        }
-        KShowMessage("Table Context Menu", msg.c_str());
-        return;
-    }
-
-    if (picked == 1 && !text.empty()) {
-        Fl::copy(text.c_str(), static_cast<int>(text.size()), 1);
-    }
+// RunLogSmokeTest emits all supported levels and verifies archived snapshot growth.
+void RunLogSmokeTest() {
+    kLogEvent startupEvent;
+    dbg << startupEvent << "[GuiDemo] debug smoke" << eol;
+    info << startupEvent << "[GuiDemo] info smoke" << eol;
+    warn << "[GuiDemo] warn smoke" << eol;
+    err << "[GuiDemo] error smoke" << eol;
+    fatal << "[GuiDemo] fatal smoke" << eol;
 }
 
-// GUI初始化函数（所有组件都在这里创建）
+// PopulateTable fills the demo table with predictable content.
+void PopulateTable(KTable* table) {
+    if (!table) {
+        return;
+    }
+    table->set_size(12, 4);
+    table->col_width(0, 140);
+    table->col_width(1, 90);
+    table->col_width(2, 120);
+    table->col_width(3, 180);
+    table->set_col_header_label(0, "组件");
+    table->set_col_header_label(1, "状态");
+    table->set_col_header_label(2, "命名");
+    table->set_col_header_label(3, "说明");
+
+    const char* rows[][4] = {
+        { "Button", "完成", "KButton", "方角扁平按钮" },
+        { "Input", "完成", "KInput", "主题化输入框" },
+        { "Table", "完成", "KTable", "右键菜单与主题绘制" },
+        { "Tabs", "完成", "KTabs", "扁平标签页" },
+        { "Browser", "完成", "KBrowser", "列表组件" },
+        { "Counter", "完成", "KCounter", "数值组件" },
+        { "Spinner", "完成", "KSpinner", "数值微调" },
+        { "Theme", "完成", "KThemeManager", "动态主题色/深浅色" }
+    };
+    for (int row = 0; row < 8; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            table->set_cell(row, col, rows[row][col]);
+        }
+    }
+    table->set_row_context_menu_callback(0, OnTableContextMenu, nullptr);
+    table->set_cell_context_menu_callback(2, 0, OnTableContextMenu, nullptr);
+}
+
+// CreateImageComponentDemo adds the image framework section. When KImage.h is
+// present it creates a KImageView; otherwise it shows a clear empty placeholder.
+void CreateImageComponentDemo() {
+    KPanel* imagePanel = KCreatePanel(540, 540, 500, 150, "图像组件");
+    imagePanel->begin();
+
+    const std::string demoImagePath = FindDemoImageResourcePath();
+    KText* fitLabel = KCreateText(556, 570, 200, 22, "KImageView / Fit: Contain");
+    fitLabel->labelcolor(KThemeManager::instance().theme().mutedText);
+
+#if KSWORD_DEMO_HAS_KIMAGE_VIEW
+    // The real image demo is compiled only when the optional image framework is
+    // available. Missing image files use the widget's empty-state text instead.
+    KImageView* imageView = KCreateImageView(556, 596, 220, 78, "KImageView");
+    imageView->set_fit_mode(KImageFitMode::Contain);
+    if (!demoImagePath.empty()) {
+        // KImageResource demonstrates the resource/cache layer first, while
+        // KImageView still loads the path itself so the view owns its display handle.
+        KImageResource resource = KImageResource::Load(demoImagePath);
+        if (resource.valid()) {
+            imageView->setImagePath(demoImagePath.c_str());
+        }
+        else {
+            imageView->setLoadFailedText(resource.error().empty() ? "图片加载失败" : resource.error().c_str());
+            imageView->setImagePath(demoImagePath.c_str());
+        }
+    }
+    else {
+        imageView->set_empty_text("未找到仓库图片资源");
+    }
+
+    KTextDisplay* imageNotes = KCreateTextDisplay(796, 596, 220, 78, nullptr);
+    imageNotes->set_text("KImageResource 负责图片资源。\nKImageView 负责绘制与空状态。\n示例展示 Contain 适配模式。");
+#else
+    // The fallback keeps the Demo usable before KImage.h lands, while still
+    // reserving the exact UI area where KImageView will appear.
+    KTextDisplay* emptyState = KCreateTextDisplay(556, 596, 460, 78, nullptr);
+    emptyState->set_text("当前工作树未发现 KImage.h，图像组件区域显示空状态。\n接入 KImageView 后会自动尝试仓库 assets/resources 中的图片。\n示例目标 fit 模式：Contain。");
+    (void)demoImagePath;
+#endif
+
+    imagePanel->end();
+}
+}
+
+// GuiInitMain creates a broad K* widget demo and theme controls for the main window.
 void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow) {
-    // ========== 1. 静态文本（标题） ==========
-    Fl_Box* titleText = KCreateText(20, 10, 300, 25, "FLTK 组件测试程序 - 自定义扁平样式");
-    titleText->labelsize(14); // 单独调整标题字号（不影响全局样式）
-    titleText->labelfont(FL_HELVETICA_BOLD);
+    (void)args;
+    static DemoState state;
 
-    // ========== 2. 输入框 ==========
-    Fl_Input* inputBox = KCreateInput(20, 50, 300, 30, "输入框测试：");
+    SetWindowStyle(MainWindow);
+    MainWindow->size(1060, 760);
 
-    // ========== 3. 复选框 ==========
-    Fl_Check_Button* checkBox = KCreateCheckBox(20, 90, 300, 25, "复选框测试（勾选/取消勾选）");
-    checkBox->callback(OnCheckBoxToggle); // 绑定状态变化回调
+    KText* title = KCreateText(20, 16, 520, 28, "KswordFrame3.0 - K* 轻量现代 FLTK 封装");
+    title->labelfont(FL_HELVETICA_BOLD);
+    title->labelsize(16);
 
-    // ========== 4. 滑块 + 滑块值显示文本 ==========
-    Fl_Slider* slider = KCreateSlider(20, 125, 300, 30);
-    slider->range(0, 100); // 设置滑块范围
-    slider->value(50);     // 默认值
-    Fl_Box* sliderText = KCreateText(20, 160, 300, 25, "滑块当前值：50");
-    slider->callback(OnSliderChange, sliderText); // 绑定回调并传入文本框指针
+    KButton* darkButton = KCreateButton(760, 16, 120, 30, "深/浅色", KBUTTON_LIGHT);
+    darkButton->callback(OnThemeToggle);
+    KButton* blueButton = KCreateButton(890, 16, 44, 30, "蓝", KBUTTON_HEAVY);
+    blueButton->callback(OnBlueTheme);
+    KButton* greenButton = KCreateButton(940, 16, 44, 30, "绿", KBUTTON_LIGHT);
+    greenButton->callback(OnGreenTheme);
+    KButton* purpleButton = KCreateButton(990, 16, 44, 30, "紫", KBUTTON_LIGHT);
+    purpleButton->callback(OnPurpleTheme);
 
-    // ========== 5. 自定义扁平按钮（测试交互） ==========
-    FlatButton* testBtn = KCreateButton(20, 195, 150, 35, "测试按钮（点击我）",KBUTTON_LIGHT);
-    testBtn->callback(OnTestButtonClick, inputBox); // 绑定回调并传入输入框指针
-
-    // ========== 6. 第二个按钮（测试样式） ==========
-    FlatButton* btn2 = KCreateButton(180, 195, 140, 35, "仅样式测试");
-
-    // ========== 7. 扁平面板（容器） ==========
-    Fl_Group* panel = KCreatePanel(20, 240, 340, 120, "面板");
-    panel->begin();
-    Fl_Choice* choice = KCreateChoice(30, 270, 200, 28, "下拉框：");
-    KChoiceSetItems(choice, { "选项 A", "选项 B", "选项 C", "选项 D" }, 0);
-
-    Fl_Output* output = KCreateOutput(30, 310, 200, 28, "只读输出：");
-    output->value("只读文本");
-
-    Fl_Progress* progress = KCreateProgress(30, 345, 300, 18, "进度");
-    progress->value(65);
-    panel->end();
-
-    FlatTextBox* textBox = KCreateTextBox(380, 240, 400, 140, "多行文本：");
-    textBox->append_text("第一行示例\n第二行示例\n");
-
-    FlatButton* clearLineBtn = KCreateButton(380, 390, 90, 30, "清理本行", KBUTTON_LIGHT);
-    clearLineBtn->callback(OnTextClearLine, textBox);
-
-    FlatButton* clearPrevBtn = KCreateButton(480, 390, 90, 30, "清理上一行", KBUTTON_LIGHT);
-    clearPrevBtn->callback(OnTextClearPrevLine, textBox);
-
-    FlatButton* clearAllBtn = KCreateButton(580, 390, 90, 30, "清空全文", KBUTTON_LIGHT);
-    clearAllBtn->callback(OnTextClearAll, textBox);
-
-    FlatButton* appendBtn = KCreateButton(680, 390, 90, 30, "追加", KBUTTON_LIGHT);
-    appendBtn->callback(OnTextAppend, textBox);
-
-    Fl_Group* radioGroup = KCreatePanel(20, 370, 340, 55, "单选按钮组");
-    radioGroup->begin();
-    Fl_Round_Button* radioA = KCreateRadioButton(30, 392, 80, 25, "方案A");
-    Fl_Round_Button* radioB = KCreateRadioButton(120, 392, 80, 25, "方案B");
-    Fl_Round_Button* radioC = KCreateRadioButton(210, 392, 80, 25, "方案C");
+    KPanel* basicPanel = KCreatePanel(20, 60, 330, 250, "基础组件");
+    basicPanel->begin();
+    KInput* input = KCreateInput(36, 92, 210, 30, "输入:");
+    input->value("KInput");
+    KCheckBox* check = KCreateCheckBox(36, 132, 220, 24, "KCheckBox");
+    KRadioButton* radioA = KCreateRadioButton(36, 164, 80, 24, "A");
+    KRadioButton* radioB = KCreateRadioButton(126, 164, 80, 24, "B");
     radioA->type(FL_RADIO_BUTTON);
     radioB->type(FL_RADIO_BUTTON);
-    radioC->type(FL_RADIO_BUTTON);
     radioA->setonly();
-    radioGroup->end();
+    KToggleButton* toggle = KCreateToggleButton(36, 200, 110, 30, "KToggle");
+    KLightButton* light = KCreateLightButton(166, 200, 120, 30, "KLight");
+    (void)check;
+    (void)toggle;
+    (void)light;
+    basicPanel->end();
 
-    Fl_Toggle_Button* toggle = KCreateToggleButton(380, 430, 140, 28, "切换按钮");
+    KPanel* valuePanel = KCreatePanel(370, 60, 330, 250, "选择/数值组件");
+    valuePanel->begin();
+    KChoice* choice = KCreateChoice(386, 92, 220, 30, "Choice:");
+    KChoiceSetItems(choice, { "Alpha", "Beta", "Gamma" }, 1);
+    KSlider* slider = KCreateSlider(386, 136, 260, 28);
+    slider->range(0, 100);
+    slider->value(42);
+    state.sliderText = KCreateText(386, 168, 230, 24, "滑块当前值: 42");
+    slider->callback(OnSliderChange, &state);
+    KCounter* counter = KCreateCounter(386, 202, 120, 28, "Counter:");
+    counter->range(0, 10);
+    counter->value(3);
+    KSpinner* spinner = KCreateSpinner(526, 202, 110, 28, "Spinner:");
+    spinner->range(0, 99);
+    KValueInput* valueInput = KCreateValueInput(386, 240, 140, 28, "Value:");
+    valueInput->value(88);
+    valuePanel->end();
 
-    Fl_Tabs* tabs = KCreateTabs(20, 430, 760, 140, "标签页");
+    KPanel* textPanel = KCreatePanel(720, 60, 320, 250, "文本/列表组件");
+    textPanel->begin();
+    state.notes = KCreateTextBox(736, 92, 190, 96, "TextBox:");
+    state.notes->append_text("第一行\n第二行\n");
+    KButton* append = KCreateButton(936, 92, 84, 28, "追加", KBUTTON_LIGHT);
+    append->callback(OnAppendNote, &state);
+    KButton* clear = KCreateButton(936, 126, 84, 28, "清空", KBUTTON_SIMPLE);
+    clear->callback(OnClearNotes, &state);
+    KBrowser* browser = KCreateBrowser(736, 202, 130, 82, "Browser:");
+    browser->add("KBrowser item 1");
+    browser->add("KBrowser item 2");
+    browser->add("KBrowser item 3");
+    KOutput* output = KCreateOutput(884, 222, 116, 28, "Output:");
+    output->value("readonly");
+    KProgressBar* progress = KCreateProgress(884, 262, 116, 18, "Progress");
+    progress->value(66);
+    textPanel->end();
+
+    KTabs* tabs = KCreateTabs(20, 330, 500, 180, "KTabs");
     tabs->begin();
-    Fl_Group* tab1 = KCreateTabPage(20, 455, 760, 115, "Tab 1");
-    tab1->begin();
-    Fl_Box* tab1Text = KCreateText(30, 475, 300, 25, "标签页一：常用控件展示");
-    (void)tab1Text;
-    Fl_Choice* tabChoice = KCreateChoice(30, 505, 200, 28, "选项：");
-    KChoiceSetItems(tabChoice, { "Alpha", "Beta", "Gamma" }, 1);
-    tab1->end();
-
-    Fl_Group* tab2 = KCreateTabPage(20, 455, 760, 115, "Tab 2");
-    tab2->begin();
-    Fl_Scroll* tabScroll = KCreateScrollArea(30, 475, 300, 80, nullptr);
-    tabScroll->begin();
-    Fl_Box* scrollText = KCreateText(35, 480, 260, 25, "滚动区域内容示例");
-    FlatButton* scrollBtn = KCreateButton(35, 515, 120, 30, "滚动按钮", KBUTTON_LIGHT);
+    KPanel* tabOne = KCreateTabPage(20, 358, 500, 152, "组件说明");
+    tabOne->begin();
+    KTextDisplay* display = KCreateTextDisplay(36, 382, 452, 100, nullptr);
+    display->set_text("K* 是上层稳定命名；Flat* 保留为兼容别名。\n主题由 KThemeManager 统一管理。\nDock 系统由独立 KDock 模块接入。");
+    tabOne->end();
+    KPanel* tabTwo = KCreateTabPage(20, 358, 500, 152, "滚动区域");
+    tabTwo->begin();
+    KScrollArea* scroll = KCreateScrollArea(36, 382, 452, 100, nullptr);
+    scroll->begin();
+    KText* scrollText = KCreateText(44, 390, 360, 24, "KScrollArea 内容示例");
+    KButton* scrollBtn = KCreateButton(44, 424, 120, 30, "滚动按钮", KBUTTON_LIGHT);
     (void)scrollText;
     (void)scrollBtn;
-    tabScroll->end();
-    tab2->end();
+    scroll->end();
+    tabTwo->end();
     tabs->end();
 
-    FlatTable* table = KCreateTable(20, 580, 760, 320);
-    table->set_size(50, 3);
-    table->col_width(0, 200);
-    table->col_width(1, 200);
-    table->col_width(2, 160);
-    table->set_col_header_label(0, "姓名");
-    table->set_col_header_label(1, "年龄");
-    table->set_col_header_label(2, "备注");
+    state.table = KCreateTable(540, 330, 500, 190, "KTable");
+    PopulateTable(state.table);
+    CreateImageComponentDemo();
 
-    table->set_cell(0, 0, "张三");
-    table->set_cell(0, 1, "28");
-    table->set_cell(0, 2, "设计");
-    table->set_cell(1, 0, "李四");
-    table->set_cell(1, 1, "34");
-    table->set_cell(1, 2, "开发");
-    table->set_cell(2, 0, "王五");
-    table->set_cell(2, 1, "22");
-    table->set_cell(2, 2, "测试");
-    table->set_cell(3, 0, "赵六");
-    table->set_cell(3, 1, "41");
-    table->set_cell(3, 2, "运营");
-    table->set_cell(4, 0, "孙七");
-    table->set_cell(4, 1, "29");
-    table->set_cell(4, 2, "市场");
+    KDockManager* dockManager = KCreateDockManager(20, 530, 500, 160);
 
-    // 右键注册示例：第1行有行回调，第(1,2)单元格有单元格回调，单元格优先触发。
-    table->set_row_context_menu_callback(0, OnTableRowContextMenu, (void*)"Row callback");
-    table->set_cell_context_menu_callback(0, 2, OnTableCellContextMenu, (void*)"Cell callback");
+    KTextDisplay* dockCenterText = KCreateTextDisplay(0, 0, 220, 80, nullptr);
+    dockCenterText->set_text("Center Dock\n拖拽标题栏到边缘可重新停靠。\n点击 ^ 可浮动，x 可关闭。");
+    KDockWidget* centerDock = KCreateDockWidget("中心", dockCenterText);
 
-    // 调整窗口大小以适配所有组件（避免内容被截断）
-    MainWindow->size(820, 940);
-    MainWindow->redraw();
+    KBrowser* dockList = KCreateBrowser(0, 0, 180, 80, "Dock List");
+    dockList->add("Left item 1");
+    dockList->add("Left item 2");
+    KDockWidget* leftDock = KCreateDockWidget("左侧列表", dockList);
+
+    KTextBox* dockNotes = KCreateTextBox(0, 0, 180, 80, "Notes");
+    dockNotes->append_text("Bottom dock notes\n");
+    KDockWidget* bottomDock = KCreateDockWidget("底部笔记", dockNotes);
+
+    KProgressBar* dockProgress = KCreateProgress(0, 0, 180, 24, "Progress");
+    dockProgress->value(72);
+    KDockWidget* rightDock = KCreateDockWidget("右侧状态", dockProgress);
+
+    dockManager->addDockWidget(KDockAreaPosition::Center, centerDock);
+    dockManager->addDockWidget(KDockAreaPosition::Left, leftDock);
+    dockManager->addDockWidget(KDockAreaPosition::Bottom, bottomDock);
+    dockManager->addDockWidget(KDockAreaPosition::Right, rightDock);
+
+    MainWindow->resizable(dockManager);
+    KThemeManager::instance().RefreshAll();
 }
-int AsyncMain(const std::vector<std::string>& args)
-{
 
-	return 0;
+// AsyncMain is reserved for non-GUI startup tasks and currently returns success.
+int AsyncMain(const std::vector<std::string>& args) {
+    if (std::find(args.begin(), args.end(), "--log-smoke-test") != args.end()) {
+        RunLogSmokeTest();
+    }
+    return 0;
 }

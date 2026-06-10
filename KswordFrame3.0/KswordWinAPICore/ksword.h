@@ -6,56 +6,24 @@
 #endif
 #include <windows.h>
 
-#include <memory>
-#include <ostream>
-#include <sstream>
 #include <string>
+
+#include "KLog.h"
 
 #ifdef GetUserName
 #undef GetUserName
 #endif
 
+// GetUserName returns the current Windows account name as a narrow string.
 std::string GetUserName();
+
+// GetHostName returns the current computer name as a narrow string.
 std::string GetHostName();
+
+// IsAdmin checks whether the current process token belongs to Administrators.
 bool IsAdmin();
+
+// GetSelfPath returns the absolute executable path for the current process.
 std::string GetSelfPath();
-
-enum class KLogLevel {
-    Info,
-    Warn,
-    Error
-};
-
-class KLogStream {
-public:
-    using OStreamManipulator = std::ostream& (*)(std::ostream&);
-    using IOSManipulator = std::ios& (*)(std::ios&);
-    using IOSBaseManipulator = std::ios_base& (*)(std::ios_base&);
-
-    explicit KLogStream(KLogLevel level);
-
-    template <typename T>
-    KLogStream& operator<<(const T& value) {
-        BeginLine();
-        CurrentBuffer() << value;
-        return *this;
-    }
-
-    KLogStream& operator<<(OStreamManipulator manipulator);
-    KLogStream& operator<<(IOSManipulator manipulator);
-    KLogStream& operator<<(IOSBaseManipulator manipulator);
-
-private:
-    void BeginLine();
-    std::ostringstream& CurrentBuffer();
-    void FlushLine();
-    void EmitLine(const std::string& line) const;
-
-    KLogLevel level_;
-};
-
-extern KLogStream info;
-extern KLogStream warn;
-extern KLogStream err;
 
 #endif

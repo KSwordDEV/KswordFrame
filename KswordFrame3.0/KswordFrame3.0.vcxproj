@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
       <Configuration>Debug</Configuration>
@@ -76,10 +76,11 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-    </ClCompile>
+    <AdditionalIncludeDirectories /></ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>Ole32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -90,10 +91,11 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-    </ClCompile>
+    <AdditionalIncludeDirectories /></ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>Ole32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -102,13 +104,13 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>H:\Project\KswordFrame3.0\KswordFrame3.0\fltk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)fltk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>H:\Project\KswordFrame3.0\KswordFrame3.0\fltk\Debug\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>fltkd.lib;fltk_formsd.lib;fltk_gld.lib;fltk_imagesd.lib;fltk_jpegd.lib;fltk_pngd.lib;fltk_zd.lib;comctl32.lib;wsock32.lib;gdi32.lib;user32.lib;kernel32.lib;gdiplus.lib
+      <AdditionalLibraryDirectories>$(ProjectDir)fltk\$(Configuration)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>Ole32.lib;fltkd.lib;fltk_formsd.lib;fltk_gld.lib;fltk_imagesd.lib;fltk_jpegd.lib;fltk_pngd.lib;fltk_zd.lib;comctl32.lib;wsock32.lib;gdi32.lib;user32.lib;kernel32.lib;gdiplus.lib
 ;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -120,13 +122,13 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>H:\Project\KswordFrame3.0\KswordFrame3.0\fltk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)fltk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>H:\Project\KswordFrame3.0\KswordFrame3.0\fltk\Release\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>fltk.lib;fltk_forms.lib;fltk_gl.lib;fltk_images.lib;fltk_jpeg.lib;fltk_png.lib;fltk_z.lib;comctl32.lib;wsock32.lib;gdi32.lib;user32.lib;kernel32.lib;gdiplus.lib
+      <AdditionalLibraryDirectories>$(ProjectDir)fltk\$(Configuration)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>Ole32.lib;fltk.lib;fltk_forms.lib;fltk_gl.lib;fltk_images.lib;fltk_jpeg.lib;fltk_png.lib;fltk_z.lib;comctl32.lib;wsock32.lib;gdi32.lib;user32.lib;kernel32.lib;gdiplus.lib
 ;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -134,14 +136,16 @@
     <ClCompile Include="KswordFrame3.0.cpp" />
     <ClCompile Include="KswordGUI\KswordStyle.cpp" />
     <ClCompile Include="KswordWinAPICore\Environment.cpp" />
+    <ClCompile Include="KswordWinAPICore\KLog.cpp" />
     <ClCompile Include="KswordWinAPICore\ksword.cpp" />
     <ClCompile Include="Main.cpp" />
-  </ItemGroup>
+  <ClCompile Include="KswordGUI\KDock.cpp" /><ClCompile Include="KswordGUI\KIcon.cpp" /><ClCompile Include="KswordGUI\KImage.cpp" /><ClCompile Include="KswordGUI\KTable.cpp" /><ClCompile Include="KswordGUI\KTheme.cpp" /><ClCompile Include="KswordGUI\KWidgetFactories.cpp" /><ClCompile Include="KswordGUI\KWidgets.cpp" /></ItemGroup>
   <ItemGroup>
     <ClInclude Include="KswordGUI\KswordStyle.h" />
     <ClInclude Include="KswordWinAPICore\Environment.h" />
+    <ClInclude Include="KswordWinAPICore\KLog.h" />
     <ClInclude Include="KswordWinAPICore\ksword.h" />
-  </ItemGroup>
+  <ClInclude Include="KswordGUI\KDock.h" /><ClInclude Include="KswordGUI\KIcon.h" /><ClInclude Include="KswordGUI\KImage.h" /><ClInclude Include="KswordGUI\KTheme.h" /><ClInclude Include="KswordGUI\KWidgets.h" /></ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

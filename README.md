@@ -1,96 +1,115 @@
 # KswordFrame3.0
 
-本项目提供一组 `KCreate*` 工厂函数，用于统一生成扁平化风格控件。所有控件默认使用微软雅黑字体与统一配色（详见 `KswordStyle.h` 中颜色常量说明）。
+KswordFrame3.0 是基于 FLTK 的轻量现代 GUI 封装层，公共控件统一使用 `K*` 命名，例如 `KButton`、`KInput`、`KTable`、`KDockManager`。旧 `Flat*` 名称保留为兼容别名。
 
 ## 快速使用
 
-在初始化时调用全局样式函数：
+```cpp
+#include "KswordGUI/KswordStyle.h"
+#include "KswordWinAPICore/ksword.h"
 
-- `InitFlatThemeGlobal()`：设置字体为微软雅黑并初始化全局字体颜色。
-- `SetWindowStyle(Fl_Window* win)`：设置窗口背景与文字颜色（使用统一背景色）。
+InitFlatThemeGlobal();
+Fl_Window win(1060, 760, "Demo");
+SetWindowStyle(&win);
+```
 
-## 组件工厂函数
+## 主题系统
 
-### 按钮
+- `KThemeManager::instance().SetMode(KThemeMode::Light / KThemeMode::Dark)`
+- `KThemeManager::instance().ToggleMode()`
+- `KThemeManager::instance().SetPrimaryColor(r, g, b)`
+- `KThemeManager::instance().ApplyTo(widget)`
+- `KThemeManager::instance().RegisterWindow(window)`
 
-- `FlatButton* KCreateButton(int x, int y, int w, int h, const char* label, KButtonType type)`
-- `type`：`KBUTTON_HEAVY` / `KBUTTON_LIGHT` / `KBUTTON_SIMPLE`
+主题支持运行时切换深浅色和主题色，已注册窗口会自动刷新。
 
-### 输入框
+## 组件封装
 
-- `Fl_Input* KCreateInput(int x, int y, int w, int h, const char* label)`
+常用类和工厂：
 
-### 复选框
+- `KButton* KCreateButton(...)`
+- `KInput* KCreateInput(...)`
+- `KCheckBox* KCreateCheckBox(...)`
+- `KRadioButton* KCreateRadioButton(...)`
+- `KToggleButton* KCreateToggleButton(...)`
+- `KSlider* KCreateSlider(...)`
+- `KText* KCreateText(...)`
+- `KPanel* KCreatePanel(...)`
+- `KChoice* KCreateChoice(...)`
+- `KOutput* KCreateOutput(...)`
+- `KProgressBar* KCreateProgress(...)`
+- `KTextBox* KCreateTextBox(...)`
+- `KTextDisplay* KCreateTextDisplay(...)`
+- `KTable* KCreateTable(...)`
+- `KBrowser* KCreateBrowser(...)`
+- `KMenuButton* KCreateMenuButton(...)`
+- `KCounter* KCreateCounter(...)`
+- `KSpinner* KCreateSpinner(...)`
+- `KValueInput* KCreateValueInput(...)`
+- `KSplitter* KCreateSplitter(...)`
 
-- `Fl_Check_Button* KCreateCheckBox(int x, int y, int w, int h, const char* label)`
+`KTextBox` 额外提供：`clear_current_line()`、`clear_previous_line()`、`clear_all()`、`append_text()`。
 
-### 滑块
+## 图像控件
 
-- `FlatSlider* KCreateSlider(int x, int y, int w, int h)`
+图像框架用于把图片资源和显示控件解耦：
 
-### 单选按钮
+- `KImageResource`：保存或加载图片资源，便于多个视图复用同一份图片数据。
+- `KImageView`：负责在 GUI 中显示图片，同时支持空状态文本和主题化背景/边框/文字色。
+- `KCreateImageView(...)`：工厂函数，按 K* 控件风格创建一个主题化图像视图。
 
-- `Fl_Round_Button* KCreateRadioButton(int x, int y, int w, int h, const char* label)`
+最小示例：
 
-### 切换按钮
+```cpp
+KImageView* view = KCreateImageView(20, 20, 240, 140, "Preview");
+view->set_fit_mode(KImageFitMode::Contain);
 
-- `Fl_Toggle_Button* KCreateToggleButton(int x, int y, int w, int h, const char* label)`
+KImageResource resource = KImageResource::Load("assets/preview.png");
+if (resource.valid()) {
+    view->setImagePath(resource.path().c_str());
+}
+else {
+    view->set_empty_text("暂无图片");
+}
+```
 
-### 滚动容器
+Demo 中的“图像组件”区域会优先查找仓库内 `assets/` 或 `resources/` 下的常见图片文件；没有资源时显示空状态文本，避免硬编码不存在路径。
 
-- `Fl_Scroll* KCreateScroll(int x, int y, int w, int h, const char* label)`
+## Dock 系统
 
-### 标签页容器
+FLTK 原生 Dock API：
 
-- `Fl_Tabs* KCreateTabs(int x, int y, int w, int h, const char* label)`
+```cpp
+KDockManager* manager = KCreateDockManager(20, 20, 800, 500);
+KDockWidget* dock = KCreateDockWidget("标题", contentWidget);
+manager->addDockWidget(KDockAreaPosition::Center, dock);
+std::string layout = manager->saveLayout();
+manager->restoreLayout(layout);
+```
 
-### 文本
+支持左/右/上/下/中心区域、标签化、标题栏拖拽停靠、浮动窗口、关闭隐藏、布局保存/恢复。
 
-- `Fl_Box* KCreateText(int x, int y, int w, int h, const char* label)`
+## 日志系统
 
-### 面板（容器）
+`KswordWinAPICore/ksword.h` 聚合日志 API：
 
-- `Fl_Group* KCreatePanel(int x, int y, int w, int h, const char* label)`
+```cpp
+kLogEvent ev;
+dbg << ev << "debug" << eol;
+info << "info" << eol;
+warn << "warn" << eol;
+err << "error" << eol;
+fatal << "fatal" << eol;
+```
 
-### 下拉选择
-
-- `Fl_Choice* KCreateChoice(int x, int y, int w, int h, const char* label)`
-- `void KChoiceSetItems(Fl_Choice* choice, const std::vector<std::string>& items, int selected)`
-
-### 只读输出
-
-- `Fl_Output* KCreateOutput(int x, int y, int w, int h, const char* label)`
-
-### 进度条
-
-- `Fl_Progress* KCreateProgress(int x, int y, int w, int h, const char* label)`
-
-### 表格
-
-- `FlatTable* KCreateTable(int x, int y, int w, int h, const char* label)`
-- 常用接口：
-  - `set_size(rows, cols)`
-  - `set_col_header_label(col, text)`
-  - `set_cell(row, col, text)`
-
-### 多行文本框（可编辑）
-
-- `FlatTextBox* KCreateTextBox(int x, int y, int w, int h, const char* label)`
-- 额外接口：
-  - `clear_current_line()`：清理当前行
-  - `clear_previous_line()`：清理上一行
-  - `clear_all()`：清空全文本框
-  - `append_text(const char* text)`：追加字符串
-
-## 美化弹窗
-
-- `void KShowMessage(const char* title, const char* message)`
-
-用于替代 `fl_message`，提供统一扁平风格弹窗。
+全局对象：`dbg`、`info`、`warn`、`err`、`fatal`。日志会输出到控制台并归档到 `KswordARKEventEntry`，可用 `Snapshot()`、`Track(GUID)`、`Save(path)` 查询或导出。
 
 ## 示例
 
-示例见 `Main.cpp` 中 `GuiInitMain`：
-- 面板、下拉框、只读输出、进度条
-- 多行文本框 + 清理/追加按钮
-- 表格与基础控件
+`Main.cpp` 展示：
+
+- K* 基础控件、文本/列表/表格、数值控件；
+- `KImageView` 图像组件区域，展示资源加载、空状态和 Contain fit 模式；
+- 动态主题色和深浅色切换；
+- `KDockManager` 实际 Dock 面板；
+- 启动参数 `--log-smoke-test` 可触发日志链路验证。
