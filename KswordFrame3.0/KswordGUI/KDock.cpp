@@ -804,6 +804,24 @@ bool KDockWidget::floatingGeometry(int& root_x, int& root_y, int& width, int& he
     height = floating_window_->h();
     return true;
 }
+bool KDockWidget::floatingCenterRootPoint(int& root_x, int& root_y) const {
+    // Inputs are output references. Processing uses the host window bounds
+    // because users often release the mouse over the floating title bar while
+    // the host body covers a dock target. The return value says whether a
+    // floating host exists and a center point was produced.
+    int fx = 0;
+    int fy = 0;
+    int fw = 0;
+    int fh = 0;
+    if (!floatingGeometry(fx, fy, fw, fh)) {
+        root_x = 0;
+        root_y = 0;
+        return false;
+    }
+    root_x = fx + std::max(1, fw) / 2;
+    root_y = fy + std::max(1, fh) / 2;
+    return true;
+}
 void KDockWidget::resize(int x, int y, int w, int h) {
     Fl_Group::resize(x, y, w, h);
     layoutContent();
@@ -815,11 +833,15 @@ void KDockWidget::detachFloatingWindow() {
     // The dock itself survives; only the temporary host window is destroyed.
     Fl_Window* host = floating_window_;
     floating_window_ = nullptr;
+    if (KDockFloatingWindow* floating_host = dynamic_cast<KDockFloatingWindow*>(host)) {
+        floating_host->setDockWidget(nullptr);
+    }
+    Fl::grab(nullptr);
     host->hide();
     if (parent() == host) {
         host->remove(this);
     }
-    delete host;
+    Fl::delete_widget(host);
 }
 void KDockWidget::createFloatingWindowAt(int root_x, int root_y, int width, int height) {
     int float_w = std::max(260, width);
@@ -1366,7 +1388,7 @@ void KDockManager::dockWidgetFromDrag(KDockWidget* widget, int root_x, int root_
         return;
     }
     Fl::grab(nullptr);
-    KDockDropTarget target = dropTargetForRootPoint(widget, root_x, root_y);
+    KDockDropTarget target = dropTargetForFloatingWidget(widget, root_x, root_y);
     active_drop_target_ = target;
     // Invalid targets intentionally leave the dock in its floating host.
     if (!target.valid) {
@@ -1391,7 +1413,7 @@ void KDockManager::dockWidgetFromDrag(KDockWidget* widget, int root_x, int root_
 }
 void KDockManager::updateDockDrag(KDockWidget* widget, int root_x, int root_y) {
     dragging_widget_ = widget;
-    KDockDropTarget next_target = dropTargetForRootPoint(widget, root_x, root_y);
+    KDockDropTarget next_target = dropTargetForFloatingWidget(widget, root_x, root_y);
     if (!DropTargetsEqual(active_drop_target_, next_target)) {
         active_drop_target_ = next_target;
         redraw();
@@ -2022,6 +2044,23 @@ KDockDropTarget KDockManager::dropTargetForRootPoint(KDockWidget* widget, int ro
     target.position = SideToPosition(target.side);
     target.area = area(target.position);
     return target;
+}
+KDockDropTarget KDockManager::dropTargetForFloatingWidget(KDockWidget* widget, int root_x, int root_y) const {
+    // First use the real cursor point so precise guide selection still works.
+    // If the cursor is outside the dock manager, fall back to the floating host
+    // center. That matches user intent when the window body is visibly over the
+    // dock surface but the mouse is over the floating title bar or outside the
+    // small manager rectangle. The return value is the best available target.
+    KDockDropTarget target = dropTargetForRootPoint(widget, root_x, root_y);
+    if (target.valid || !widget || !widget->isFloating()) {
+        return target;
+    }
+    int center_x = 0;
+    int center_y = 0;
+    if (!widget->floatingCenterRootPoint(center_x, center_y)) {
+        return target;
+    }
+    return dropTargetForRootPoint(widget, center_x, center_y);
 }
 KDockAreaPosition KDockManager::positionForDropTarget(const KDockDropTarget& target) const {
     if (!target.valid) {

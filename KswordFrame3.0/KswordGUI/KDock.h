@@ -156,6 +156,9 @@ private:
     // Finishes an active drag, then either redocks or keeps the dock floating.
     void finishFloatingDrag(int root_x, int root_y);
 
+    // Returns the root-screen point at the floating host center when available.
+    bool floatingCenterRootPoint(int& root_x, int& root_y) const;
+
     // Returns true while a title/tab drag should be proxied by the floating window.
     bool hasActiveFloatingDrag() const;
 
@@ -375,6 +378,9 @@ private:
 
     // Computes the precise overlay/drop target for one root-screen point.
     KDockDropTarget dropTargetForRootPoint(KDockWidget* widget, int root_x, int root_y) const;
+
+    // Computes a tolerant drop target from the dragged dock's floating window.
+    KDockDropTarget dropTargetForFloatingWidget(KDockWidget* widget, int root_x, int root_y) const;
 
     // Converts a computed target into the nearest stable main-window position.
     KDockAreaPosition positionForDropTarget(const KDockDropTarget& target) const;
