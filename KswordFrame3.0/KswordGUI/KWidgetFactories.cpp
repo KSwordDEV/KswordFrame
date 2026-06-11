@@ -1,4 +1,5 @@
 #include "KWidgets.h"
+#include "KTitleBar.h"
 
 #include "Fl_Window.H"
 #include "fl_draw.H"
@@ -212,6 +213,196 @@ KSplitter* KCreateSplitter(int x, int y, int w, int h, const char* label) {
     return new KSplitter(x, y, w, h, label);
 }
 
+KBreadcrumb* KCreateBreadcrumb(int x, int y, int w, int h, const char* label) {
+    // Factory returns a themed breadcrumb path widget with no initial items.
+    return new KBreadcrumb(x, y, w, h, label);
+}
+
+KSideNav* KCreateSideNav(int x, int y, int w, int h, const char* label) {
+    // Factory returns a vertical navigation list; callers populate rows with setItems().
+    return new KSideNav(x, y, w, h, label);
+}
+
+KTopNav* KCreateTopNav(int x, int y, int w, int h, const char* label) {
+    // Factory returns a horizontal navigation strip; callers populate rows with setItems().
+    return new KTopNav(x, y, w, h, label);
+}
+
+KTreeView* KCreateTreeView(int x, int y, int w, int h, const char* label) {
+    // Factory returns a lightweight expandable tree; callers provide KTreeNode roots.
+    return new KTreeView(x, y, w, h, label);
+}
+
+KCommandPalette* KCreateCommandPalette(int x, int y, int w, int h, const char* label) {
+    // Factory returns a modal command-palette shell without showing it immediately.
+    return new KCommandPalette(x, y, w, h, label);
+}
+
+KSectionHeader* KCreateSectionHeader(int x, int y, int w, int h, const char* label) {
+    // Factory returns a paint-only section header with optional action text support.
+    return new KSectionHeader(x, y, w, h, label);
+}
+
+KToast* KCreateToast(int x, int y, int w, int h, const char* label) {
+    // Factory returns a borderless toast popup; callers call showAt() when needed.
+    return new KToast(x, y, w, h, label);
+}
+
+KTooltip* KCreateTooltip(int x, int y, int w, int h, const char* label) {
+    // Factory returns a borderless tooltip popup; callers place it near the target.
+    return new KTooltip(x, y, w, h, label);
+}
+
+KPopover* KCreatePopover(int x, int y, int w, int h, const char* label) {
+    // Factory returns a titled popover shell with setContent() body text.
+    return new KPopover(x, y, w, h, label);
+}
+
+KModalDialog* KCreateModalDialog(int x, int y, int w, int h, const char* label) {
+    // Factory returns a self-drawn modal dialog shell; callers run it with runModal().
+    return new KModalDialog(x, y, w, h, label);
+}
+
+KDrawer* KCreateDrawer(int x, int y, int w, int h, const char* label) {
+    // Factory returns a themed drawer shell; callers decide edge positioning.
+    return new KDrawer(x, y, w, h, label);
+}
+
+KOverlayMask* KCreateOverlayMask(int x, int y, int w, int h, const char* label) {
+    // Factory returns a hidden overlay mask; callers enable it with setVisible().
+    return new KOverlayMask(x, y, w, h, label);
+}
+
+KLoadingOverlay* KCreateLoadingOverlay(int x, int y, int w, int h, const char* label) {
+    // Factory returns a loading overlay with caller-controlled loading/progress state.
+    return new KLoadingOverlay(x, y, w, h, label);
+}
+
+KContextMenu* KCreateContextMenu(int x, int y, int w, int h, const char* label) {
+    // Factory returns an enhanced context menu supporting disabled, checked, and separator rows.
+    return new KContextMenu(x, y, w, h, label);
+}
+
+KStack* KCreateStack(int x, int y, int w, int h, const char* label) {
+    // Factory returns a page stack container; callers add child pages with FLTK grouping.
+    return new KStack(x, y, w, h, label);
+}
+
+KGridLayout* KCreateGridLayout(int x, int y, int w, int h, const char* label) {
+    // Factory returns a fixed grid layout container.
+    return new KGridLayout(x, y, w, h, label);
+}
+
+KVBox* KCreateVBox(int x, int y, int w, int h, const char* label) {
+    // Factory returns a vertical box layout container.
+    return new KVBox(x, y, w, h, label);
+}
+
+KHBox* KCreateHBox(int x, int y, int w, int h, const char* label) {
+    // Factory returns a horizontal box layout container.
+    return new KHBox(x, y, w, h, label);
+}
+
+KSplitterPane* KCreateSplitterPane(int x, int y, int w, int h, const char* label) {
+    // Factory returns an enhanced two-pane splitter with draggable ratio.
+    return new KSplitterPane(x, y, w, h, label);
+}
+
+KAccordion* KCreateAccordion(int x, int y, int w, int h, const char* label) {
+    // Factory returns a text-section accordion; callers provide sections with setSections().
+    return new KAccordion(x, y, w, h, label);
+}
+
+KExpander* KCreateExpander(int x, int y, int w, int h, const char* label) {
+    // Factory returns a collapsible group container.
+    return new KExpander(x, y, w, h, label);
+}
+
+KGroupBox* KCreateGroupBox(int x, int y, int w, int h, const char* label) {
+    // Factory returns a titled group container.
+    return new KGroupBox(x, y, w, h, label);
+}
+
+KScrollablePanel* KCreateScrollablePanel(int x, int y, int w, int h, const char* label) {
+    // Factory returns a themed scroll container with padding metadata.
+    return new KScrollablePanel(x, y, w, h, label);
+}
+
+KIconButton* KCreateIconButton(int x, int y, int w, int h, const char* label) {
+    // Factory returns an icon-capable flat button.
+    return new KIconButton(x, y, w, h, label);
+}
+
+KAvatar* KCreateAvatar(int x, int y, int w, int h, const char* label) {
+    // Factory returns a square avatar with initials derived from label/name.
+    return new KAvatar(x, y, w, h, label);
+}
+
+KTag* KCreateTag(int x, int y, int w, int h, const char* label) {
+    // Factory returns a compact non-interactive tag.
+    return new KTag(x, y, w, h, label);
+}
+
+KChip* KCreateChip(int x, int y, int w, int h, const char* label) {
+    // Factory returns a selectable chip token.
+    return new KChip(x, y, w, h, label);
+}
+
+KAlert* KCreateAlert(int x, int y, int w, int h, const char* label) {
+    // Factory returns a semantic alert block.
+    return new KAlert(x, y, w, h, label);
+}
+
+KEmptyState* KCreateEmptyState(int x, int y, int w, int h, const char* label) {
+    // Factory returns an empty-state panel with optional action callback area.
+    return new KEmptyState(x, y, w, h, label);
+}
+
+KSkeleton* KCreateSkeleton(int x, int y, int w, int h, const char* label) {
+    // Factory returns a loading skeleton placeholder.
+    return new KSkeleton(x, y, w, h, label);
+}
+
+KTimeline* KCreateTimeline(int x, int y, int w, int h, const char* label) {
+    // Factory returns a vertical timeline display.
+    return new KTimeline(x, y, w, h, label);
+}
+
+KMetricCard* KCreateMetricCard(int x, int y, int w, int h, const char* label) {
+    // Factory returns a compact KPI card.
+    return new KMetricCard(x, y, w, h, label);
+}
+
+KListView* KCreateListView(int x, int y, int w, int h, const char* label) {
+    // Factory returns a lightweight rich list view.
+    return new KListView(x, y, w, h, label);
+}
+
+KPropertyGrid* KCreatePropertyGrid(int x, int y, int w, int h, const char* label) {
+    // Factory returns a property-name/value grid.
+    return new KPropertyGrid(x, y, w, h, label);
+}
+
+KKeyValueTable* KCreateKeyValueTable(int x, int y, int w, int h, const char* label) {
+    // Factory returns a read-only two-column key/value table.
+    return new KKeyValueTable(x, y, w, h, label);
+}
+
+KMiniChart* KCreateMiniChart(int x, int y, int w, int h, const char* label) {
+    // Factory returns a mini chart that can draw line or bar data.
+    return new KMiniChart(x, y, w, h, label);
+}
+
+KProgressRing* KCreateProgressRing(int x, int y, int w, int h, const char* label) {
+    // Factory returns a circular progress indicator.
+    return new KProgressRing(x, y, w, h, label);
+}
+
+KStepper* KCreateStepper(int x, int y, int w, int h, const char* label) {
+    // Factory returns a horizontal multi-step progress indicator.
+    return new KStepper(x, y, w, h, label);
+}
+
 void KShowMessage(const char* title, const char* message) {
     Fl_Window dialog(380, 170, title ? title : "Message");
     dialog.set_modal();
@@ -222,7 +413,11 @@ void KShowMessage(const char* title, const char* message) {
     KButton ok(140, 115, 100, 34, u8"确定", KBUTTON_HEAVY);
     ok.callback(CloseMessageCallback, &dialog);
     dialog.end();
+    // Dialogs use the same custom caption implementation but hide maximize so
+    // modal message geometry stays predictable and lightweight.
+    KInstallTitleBar(&dialog, KTitleBarStyle::Fade, false);
     dialog.show();
+    KApplyWindowIcon(&dialog);
     while (dialog.shown()) {
         Fl::wait();
     }

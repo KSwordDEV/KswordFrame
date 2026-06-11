@@ -1,5 +1,7 @@
 #include "KWidgets.h"
 
+#include "KPaintDebug.h"
+
 #include "Fl_Shared_Image.H"
 #include "fl_draw.H"
 
@@ -73,6 +75,24 @@ int ClampPositiveSize(double value) {
         return 1;
     }
     return static_cast<int>(std::floor(value + 0.5));
+}
+
+// HasOnlyChildDamage detects FLTK's child-only invalidation state for groups.
+// Input is a live widget pointer; output is true only when the parent surface
+// itself is not dirty and FLTK only needs one or more children updated.
+bool HasOnlyChildDamage(const Fl_Widget* widget) {
+    if (!widget) {
+        return false;
+    }
+
+    // Custom Fl_Group draw() implementations must not fill their whole
+    // rectangle when the damage contains only child-invalidations. FLTK can add
+    // widget-specific bits to FL_DAMAGE_CHILD for caret/selection/scroll paths,
+    // so checking exact equality misses the real focus-click cases reported by
+    // the user. Full expose/all damage still repaints the parent shell.
+    const uchar damage = widget->damage();
+    return (damage & FL_DAMAGE_CHILD) != 0 &&
+        (damage & (FL_DAMAGE_ALL | FL_DAMAGE_EXPOSE)) == 0;
 }
 }
 
@@ -191,6 +211,15 @@ KPanel::KPanel(int x, int y, int w, int h, const char* label)
 }
 
 void KPanel::draw() {
+    KPaintDebugTraceDraw("KPanel", this);
+    if (HasOnlyChildDamage(this)) {
+        // Child-only damage is the key focus/click path for inputs, text
+        // displays, and tables. Delegate to FLTK child drawing without
+        // touching the panel pixels behind unaffected sibling controls.
+        draw_children();
+        return;
+    }
+
     const KTheme& theme = KThemeManager::instance().theme();
     fl_push_clip(x(), y(), w(), h());
     fl_color(color() == FL_BACKGROUND_COLOR ? theme.panelBg : color());
@@ -236,6 +265,14 @@ const std::string& KCard::subtitle() const {
 }
 
 void KCard::draw() {
+    KPaintDebugTraceDraw("KCard", this);
+    if (HasOnlyChildDamage(this)) {
+        // Do not repaint the card shell for child focus/caret/selection
+        // changes; otherwise siblings can disappear until a full redraw.
+        draw_children();
+        return;
+    }
+
     const KTheme& theme = KThemeManager::instance().theme();
     const bool has_title = !title_.empty();
     const bool has_subtitle = !subtitle_.empty();
@@ -272,6 +309,15 @@ KToolbar::KToolbar(int x, int y, int w, int h, const char* label)
 }
 
 void KToolbar::draw() {
+    KPaintDebugTraceDraw("KToolbar", this);
+    if (HasOnlyChildDamage(this)) {
+        // Toolbar children such as buttons and inputs handle their own
+        // focused/pressed state paints. Avoid clearing the toolbar surface
+        // before FLTK updates only the damaged child.
+        draw_children();
+        return;
+    }
+
     const KTheme& theme = KThemeManager::instance().theme();
 
     // Fill first, then draw a square border so child widgets can align to the one-pixel grid.
@@ -323,6 +369,14 @@ const std::string& KStatusBar::rightText() const {
 }
 
 void KStatusBar::draw() {
+    KPaintDebugTraceDraw("KStatusBar", this);
+    if (HasOnlyChildDamage(this)) {
+        // Status bars can host child indicators; child-only damage must not
+        // clear the whole strip because FLTK may skip repainting siblings.
+        draw_children();
+        return;
+    }
+
     const KTheme& theme = KThemeManager::instance().theme();
 
     // Status bars use a top separator more prominently than a full boxed card frame.
@@ -544,8 +598,16 @@ void KTextBox::append_text(const char* text) {
 
 KTextDisplay::KTextDisplay(int x, int y, int w, int h, const char* label)
     : Fl_Text_Display(x, y, w, h, label), buffer_() {
+    const KTheme& theme = KThemeManager::instance().theme();
+
+    // The display owns a persistent buffer; FLTK keeps the lifecycle native
+    // while the K wrapper only pins stable colors for focus, selection, and
+    // scroll redraws.
     buffer(buffer_);
     box(FL_FLAT_BOX);
+    color(theme.controlBg);
+    textcolor(theme.text);
+    selection_color(theme.selection);
     textfont(FL_HELVETICA);
     textsize(kWidgetFontSize);
     ApplyWidgetTextStyle(this);
@@ -679,6 +741,9 @@ void KImageView::setFitMode(KImageFitMode mode) {
 
 void KImageView::setBackgroundColor(Fl_Color color) {
     // Store explicit color and mirror it to Fl_Widget::color() so theme refreshes use one channel.
+    if (background_color_ == color && Fl_Widget::color() == color) {
+        return;
+    }
     background_color_ = color;
     Fl_Widget::color(color);
     redraw();
@@ -691,6 +756,9 @@ Fl_Color KImageView::backgroundColor() const {
 
 void KImageView::setBorderColor(Fl_Color color) {
     // Store explicit color and mirror it to selection_color(), the palette slot used by draw().
+    if (border_color_ == color && selection_color() == color) {
+        return;
+    }
     border_color_ = color;
     selection_color(color);
     redraw();
@@ -702,12 +770,30 @@ Fl_Color KImageView::borderColor() const {
 }
 
 void KImageView::setBorderVisible(bool visible) {
+    if (border_visible_ == visible) {
+        return;
+    }
     border_visible_ = visible;
     redraw();
 }
 
 bool KImageView::borderVisible() const {
     return border_visible_;
+}
+
+void KImageView::applyThemePalette(Fl_Color background, Fl_Color border, Fl_Color emptyText, bool borderVisible) {
+    // This method intentionally has no redraw side effect. KThemeManager
+    // batches style writes across the widget tree and then invalidates the
+    // owning top-level window once, avoiding per-widget repaint storms.
+    background_color_ = background;
+    border_color_ = border;
+    border_visible_ = borderVisible;
+
+    // Mirror private paint fields into the public FLTK color slots consumed by
+    // draw() and compatibility callers. No value is returned.
+    Fl_Widget::color(background);
+    selection_color(border);
+    labelcolor(emptyText);
 }
 
 void KImageView::setEmptyText(const char* text) {
@@ -739,6 +825,8 @@ const std::string& KImageView::loadFailedText() const {
 }
 
 void KImageView::draw() {
+    KPaintDebugTraceDraw("KImageView", this);
+
     const int inset = border_visible_ ? 1 : 0;
     const int content_x = x() + inset;
     const int content_y = y() + inset;
@@ -867,9 +955,20 @@ void KTabs::draw_tab(int x1, int x2, int W, int H, Fl_Widget* child, int flags, 
 }
 
 void KTabs::draw() {
+    if (HasOnlyChildDamage(this)) {
+        // A child cursor/selection update inside a tab page must not ask
+        // Fl_Tabs to repaint the tab body, because FLTK may redraw only the
+        // changed child afterward. Drawing children only preserves siblings.
+        draw_children();
+        return;
+    }
+
     Fl_Tabs::draw();
     const int tab_h = tab_height();
     if (tab_h > 0) {
+        // The separator correction belongs to a tab/header repaint. Skipping it
+        // during child-only damage prevents a tab page child event from drawing
+        // outside the area FLTK intended to update.
         fl_color(KThemeManager::instance().theme().panelBg);
         fl_rectf(x(), y() + tab_h - 1, w(), 2);
     }

@@ -6,6 +6,7 @@
 #include "KTheme.h"
 #include "KIcon.h"
 #include "KImage.h"
+#include "KTitleBar.h"
 #include "KWidgets.h"
 
 #if __has_include("KDock.h")

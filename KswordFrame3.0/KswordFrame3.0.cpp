@@ -21,14 +21,19 @@ int main(int argc, char** argv) {
 
     InitFlatThemeGlobal();
 
-    Fl_Window* window = new Fl_Window(1060, 760, "KswordFrame3.0 K GUI Demo");
+    Fl_Window* window = new Fl_Window(1280, 840, "KswordFrame3.0 K GUI Demo");
     SetWindowStyle(window);
     window->begin();
 
     std::thread(AsyncMain, args).detach();
     GuiInitMain(args, window);
 
+    // Install after GuiInitMain so the helper can shift already-created content
+    // below the custom non-client replacement before the native window is shown.
+    KInstallTitleBar(window, KTitleBarStyle::Trapezoid, true);
+
     window->end();
     window->show(argc, argv);
+    KApplyWindowIcon(window);
     return Fl::run();
 }

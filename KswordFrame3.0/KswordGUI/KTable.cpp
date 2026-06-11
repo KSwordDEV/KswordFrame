@@ -1,9 +1,12 @@
 #include "KWidgets.h"
 
+#include "KPaintDebug.h"
+
 #include "fl_draw.H"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 
 namespace {
 constexpr int kTableFontSize = 12;
@@ -23,6 +26,72 @@ void DrawCellGrid(int x, int y, int w, int h, Fl_Color color) {
     fl_color(color);
     fl_line(x + w - 1, y, x + w - 1, y + h);
     fl_line(x, y + h - 1, x + w, y + h - 1);
+}
+
+// SumColumnPixels returns the logical width occupied by all model columns.
+// The input is the live table because FLTK may hold user-resized column widths;
+// the output is clamped to non-negative pixels and has no side effects.
+int SumColumnPixels(KTable* table) {
+    if (!table) {
+        return 0;
+    }
+
+    int total = 0;
+    for (int col = 0; col < table->cols(); ++col) {
+        total += std::max(0, table->col_width(col));
+    }
+    return total;
+}
+
+// SumRowPixels returns the logical height occupied by all model rows.
+// It mirrors SumColumnPixels for row resize safety and returns zero for a null table.
+int SumRowPixels(KTable* table) {
+    if (!table) {
+        return 0;
+    }
+
+    int total = 0;
+    for (int row = 0; row < table->rows(); ++row) {
+        total += std::max(0, table->row_height(row));
+    }
+    return total;
+}
+
+// FillRectIfVisible paints a rectangular fragment only when dimensions are valid.
+// Input coordinates are already table-local screen coordinates; there is no return value.
+void FillRectIfVisible(int x, int y, int w, int h, Fl_Color color) {
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+    fl_color(color);
+    fl_rectf(x, y, w, h);
+}
+
+// DrawTableDeadZone fills only the area not covered by real cells.
+// CONTEXT_TABLE may be delivered during selection/focus updates before FLTK
+// repaints just the changed cells. Clearing the whole context rectangle here
+// erases other cells, so this helper restricts painting to bottom/right blank
+// space or the whole body only when there is no cell model to draw.
+void DrawTableDeadZone(KTable* table, int x, int y, int w, int h, Fl_Color color) {
+    if (!table || w <= 0 || h <= 0) {
+        return;
+    }
+
+    fl_push_clip(x, y, w, h);
+    if (table->rows() <= 0 || table->cols() <= 0) {
+        FillRectIfVisible(x, y, w, h, color);
+        fl_pop_clip();
+        return;
+    }
+
+    const int used_w = std::min(w, SumColumnPixels(table));
+    const int used_h = std::min(h, SumRowPixels(table));
+
+    // Right-side and bottom-side fills keep empty table space stable without
+    // painting over any existing cell, header, or grid line.
+    FillRectIfVisible(x + used_w, y, w - used_w, h, color);
+    FillRectIfVisible(x, y + used_h, w, h - used_h, color);
+    fl_pop_clip();
 }
 }
 
@@ -62,6 +131,7 @@ KTable::KTable(int x, int y, int w, int h, const char* label)
 }
 
 void KTable::draw() {
+    KPaintDebugTraceDraw("KTable", this);
     ensure_size(rows(), cols());
     Fl_Table::draw();
 }
@@ -73,16 +143,11 @@ void KTable::draw_cell(TableContext context, int R, int C, int X, int Y, int W, 
         fl_font(FL_HELVETICA, kTableFontSize);
         return;
     case CONTEXT_TABLE:
-        // FLTK can send CONTEXT_TABLE with a large table/body rectangle while a
-        // selection change only repaints the clicked/previous cells afterward.
-        // Clearing that large rectangle during partial damage erases already
-        // drawn cell contents that FLTK did not ask this table to redraw.
-        if (damage() & FL_DAMAGE_ALL) {
-            fl_push_clip(X, Y, W, H);
-            fl_color(theme.windowBg);
-            fl_rectf(X, Y, W, H);
-            fl_pop_clip();
-        }
+        // Never clear the whole table body from CONTEXT_TABLE. On focus or
+        // selection damage, FLTK may call this context for a large rectangle
+        // and then redraw only the changed cells; broad clearing is the direct
+        // cause of "selected cell erases other cells".
+        DrawTableDeadZone(this, X, Y, W, H, theme.windowBg);
         return;
     case CONTEXT_COL_HEADER:
         fl_push_clip(X, Y, W, H);
@@ -92,6 +157,17 @@ void KTable::draw_cell(TableContext context, int R, int C, int X, int Y, int W, 
         DrawCellGrid(X, Y, W, H, theme.border);
         fl_pop_clip();
         return;
+    case CONTEXT_ROW_HEADER: {
+        char row_label[32] = {};
+        std::snprintf(row_label, sizeof(row_label), "%d", R + 1);
+        fl_push_clip(X, Y, W, H);
+        fl_color(theme.controlAltBg);
+        fl_rectf(X, Y, W, H);
+        DrawTableText(row_label, X + 4, Y, W - 8, H, theme.mutedText, FL_ALIGN_RIGHT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+        DrawCellGrid(X, Y, W, H, theme.border);
+        fl_pop_clip();
+        return;
+    }
     case CONTEXT_CELL:
         fl_push_clip(X, Y, W, H);
         // Use the widget's current selection_color() like the historical
@@ -118,9 +194,11 @@ int KTable::handle(int event) {
         ResizeFlag resize_flag = RESIZE_NONE;
         TableContext context = cursor2rowcol(row, col, resize_flag);
         if (context == CONTEXT_CELL && trigger_context_menu_callback(row, col)) {
+            redraw();
             return 1;
         }
         if (context == CONTEXT_ROW_HEADER && trigger_context_menu_callback(row, -1)) {
+            redraw();
             return 1;
         }
     }

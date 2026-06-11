@@ -3,6 +3,17 @@
 #include <Lmcons.h>
 #include <vector>
 
+namespace {
+// The shell AppUserModelID must be stable across launches so Windows can group
+// the borderless main window in taskbar and Alt+Tab like a normal application.
+constexpr wchar_t kKswordAppUserModelID[] = L"KswordFrame3.KswordFrame3_0";
+
+// SetProcessAppIDProc mirrors SetCurrentProcessExplicitAppUserModelID without
+// adding a Shell32 import dependency to the project file. Input is the app id;
+// output is the HRESULT produced by shell32.
+using SetProcessAppIDProc = HRESULT(WINAPI*)(PCWSTR);
+}
+
 // GetUserName wraps the Win32 GetUserNameA API and normalizes failures to an
 // empty string so callers can use it without handling Windows error codes.
 std::string GetUserName() {
@@ -70,4 +81,29 @@ std::string GetSelfPath() {
         }
         buffer.resize(buffer.size() * 2, '\0');
     }
+}
+
+// KEnsureAppUserModelID dynamically calls the Windows shell API once. It keeps
+// the executable link settings unchanged; older shells simply return false.
+bool KEnsureAppUserModelID() {
+    static bool attempted = false;
+    static bool applied = false;
+    if (attempted) {
+        return applied;
+    }
+
+    attempted = true;
+    HMODULE shell32 = ::LoadLibraryW(L"shell32.dll");
+    if (!shell32) {
+        return false;
+    }
+
+    SetProcessAppIDProc setAppId = reinterpret_cast<SetProcessAppIDProc>(
+        ::GetProcAddress(shell32, "SetCurrentProcessExplicitAppUserModelID"));
+    if (setAppId) {
+        applied = SUCCEEDED(setAppId(kKswordAppUserModelID));
+    }
+
+    ::FreeLibrary(shell32);
+    return applied;
 }

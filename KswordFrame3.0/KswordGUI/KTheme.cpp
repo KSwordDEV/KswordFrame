@@ -103,8 +103,9 @@ bool IsImageViewWidget(Fl_Widget* widget) {
 }
 
 #if KSWORD_THEME_HAS_KIMAGE_VIEW
-// ApplyImageViewPalette calls KImageView's own setters so custom drawing uses
-// the active theme for background, border, and empty-state text colors.
+// ApplyImageViewPalette writes KImageView's theme palette without triggering
+// per-field redraws, so custom drawing uses the active colors while RefreshAll
+// remains responsible for the single top-level repaint.
 void ApplyImageViewPalette(KImageView* imageView, const KTheme& theme) {
     if (!imageView) {
         return;
@@ -113,9 +114,7 @@ void ApplyImageViewPalette(KImageView* imageView, const KTheme& theme) {
     imageView->color(theme.controlBg);
     imageView->selection_color(theme.border);
     imageView->labelcolor(theme.mutedText);
-    imageView->setBackgroundColor(theme.controlBg);
-    imageView->setBorderColor(theme.border);
-    imageView->setBorderVisible(true);
+    imageView->applyThemePalette(theme.controlBg, theme.border, theme.mutedText, true);
     imageView->labelfont(FL_HELVETICA);
     imageView->labelsize(kThemeFontSize);
 }
@@ -135,6 +134,28 @@ void ApplyImageViewPalette(Fl_Widget* widget, const KTheme& theme) {
     widget->labelsize(kThemeFontSize);
 }
 #endif
+
+// ApplyTextDisplayPalette pins the colors used by FLTK text display redraws.
+// Input is an existing display and active theme; processing writes palette and
+// typography fields only, and there is no redraw side effect or return value.
+void ApplyTextDisplayPalette(Fl_Text_Display* text_display, const KTheme& theme) {
+    if (!text_display) {
+        return;
+    }
+
+    // Text displays repaint internally on cursor, selection, and scrollbar
+    // changes. Stable background/text/selection slots prevent those partial
+    // paints from falling back to stale FLTK defaults.
+    text_display->box(FL_FLAT_BOX);
+    text_display->color(theme.controlBg);
+    text_display->textcolor(theme.text);
+    text_display->selection_color(theme.selection);
+    text_display->labelfont(FL_HELVETICA);
+    text_display->labelsize(kThemeFontSize);
+    text_display->labelcolor(theme.text);
+    text_display->textfont(FL_HELVETICA);
+    text_display->textsize(kThemeFontSize);
+}
 }
 
 KThemeManager& KThemeManager::instance() {
@@ -174,6 +195,9 @@ void KThemeManager::ToggleMode() {
 }
 
 void KThemeManager::SetPrimaryColor(unsigned char red, unsigned char green, unsigned char blue) {
+    if (primary_r_ == red && primary_g_ == green && primary_b_ == blue) {
+        return;
+    }
     primary_r_ = red;
     primary_g_ = green;
     primary_b_ = blue;
@@ -186,6 +210,10 @@ void KThemeManager::ApplyTo(Fl_Widget* widget) {
         return;
     }
 
+    // ApplyTo deliberately changes style state only. Redraw is controlled by
+    // SetWindowStyle()/RefreshAll() at the top-level window so ordinary focus,
+    // selection, or caller-side ApplyTo() paths cannot create a full widget-tree
+    // repaint that races with FLTK child-only damage.
     const KTheme& t = theme_;
     ApplyCommonTypography(widget, t);
 
@@ -210,11 +238,7 @@ void KThemeManager::ApplyTo(Fl_Widget* widget) {
         ApplyInputPalette(input, t);
     }
     else if (auto* text_display = dynamic_cast<Fl_Text_Display*>(widget)) {
-        text_display->box(FL_FLAT_BOX);
-        text_display->color(t.controlBg);
-        text_display->textcolor(t.text);
-        text_display->textfont(FL_HELVETICA);
-        text_display->textsize(kThemeFontSize);
+        ApplyTextDisplayPalette(text_display, t);
     }
     else if (auto* table = dynamic_cast<Fl_Table*>(widget)) {
         // KTable/legacy FlatTable draw their own grid, cells, and dead-zone
@@ -239,7 +263,10 @@ void KThemeManager::ApplyTo(Fl_Widget* widget) {
         ApplyValuatorPalette(valuator, t);
     }
     else if (auto* group = dynamic_cast<Fl_Group*>(widget)) {
-        group->box(FL_FLAT_BOX);
+        // Generic FLTK groups should not repaint an opaque rectangle on child
+        // focus/selection damage. KPanel/KCard/KToolbar draw their own shell,
+        // while plain groups are safest as transparent layout containers.
+        group->box(FL_NO_BOX);
         group->color(t.panelBg);
         group->selection_color(t.selection);
     }
@@ -256,8 +283,6 @@ void KThemeManager::ApplyTo(Fl_Widget* widget) {
             ApplyTo(group->child(i));
         }
     }
-
-    widget->redraw();
 }
 
 void KThemeManager::RegisterWindow(Fl_Window* window) {
@@ -265,7 +290,6 @@ void KThemeManager::RegisterWindow(Fl_Window* window) {
         return;
     }
     windows_.push_back(window);
-    ApplyTo(window);
 }
 
 void KThemeManager::UnregisterWindow(Fl_Window* window) {
@@ -275,7 +299,11 @@ void KThemeManager::UnregisterWindow(Fl_Window* window) {
 void KThemeManager::RefreshAll() {
     windows_.erase(std::remove(windows_.begin(), windows_.end(), static_cast<Fl_Window*>(nullptr)), windows_.end());
     for (Fl_Window* window : windows_) {
+        // Theme changes are true global visual changes, so repaint each
+        // top-level once after the recursive style pass instead of redrawing
+        // every child independently.
         ApplyTo(window);
+        window->redraw();
     }
 }
 
@@ -329,4 +357,5 @@ void SetWindowStyle(Fl_Window* win) {
     }
     KThemeManager::instance().RegisterWindow(win);
     KThemeManager::instance().ApplyTo(win);
+    win->redraw();
 }

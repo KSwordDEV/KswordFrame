@@ -57,16 +57,16 @@ public:
     // Sets RGB accent channels, rebuilds derived accent colors, and refreshes windows; returns no value.
     void SetPrimaryColor(unsigned char red, unsigned char green, unsigned char blue);
 
-    // Applies the active palette to one widget tree; widget may be null and no value is returned.
+    // Applies the active palette to one widget tree without scheduling redraw; widget may be null and no value is returned.
     void ApplyTo(Fl_Widget* widget);
 
-    // Registers a live top-level window for dynamic theme refreshes; returns no value.
+    // Registers a live top-level window for dynamic theme refreshes without repainting it; returns no value.
     void RegisterWindow(Fl_Window* window);
 
     // Removes a top-level window from refresh tracking; returns no value.
     void UnregisterWindow(Fl_Window* window);
 
-    // Reapplies the active palette to all registered windows; returns no value.
+    // Reapplies the active palette and redraws each registered top-level window once; returns no value.
     void RefreshAll();
 
 private:
@@ -109,7 +109,7 @@ private:
 // Initializes global FLTK font and theme defaults; returns no value.
 void InitFlatThemeGlobal();
 
-// Applies and registers a themed window; null input is ignored and no value is returned.
+// Applies/registers a themed window and schedules one top-level redraw; null input is ignored and no value is returned.
 void SetWindowStyle(Fl_Window* win);
 
 #endif // KSWORD_GUI_KTHEME_H

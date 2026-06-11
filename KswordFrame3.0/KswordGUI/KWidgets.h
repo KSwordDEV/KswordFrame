@@ -2,7 +2,12 @@
 #define KSWORD_GUI_KWIDGETS_H
 
 #include "KImage.h"
+#include "KDataView.h"
+#include "KLayout.h"
+#include "KNavigation.h"
+#include "KOverlay.h"
 #include "KTheme.h"
+#include "KVisual.h"
 
 #include "Fl_Box.H"
 #include "Fl_Button.H"
@@ -350,6 +355,9 @@ public:
 
     // Returns true when the border is drawn.
     bool borderVisible() const;
+
+    // Applies theme paint slots without requesting redraw; used by KThemeManager so one top-level refresh controls repaint.
+    void applyThemePalette(Fl_Color background, Fl_Color border, Fl_Color emptyText, bool borderVisible);
 
     // Sets text drawn when no image is assigned and loading did not fail; returns no value.
     void setEmptyText(const char* text);

@@ -26,4 +26,9 @@ bool IsAdmin();
 // GetSelfPath returns the absolute executable path for the current process.
 std::string GetSelfPath();
 
+// KEnsureAppUserModelID assigns the stable shell identity used by taskbar and
+// Alt+Tab grouping. Input is none; output is true when the current Windows shell
+// accepted the id; repeated calls return the cached one-shot result.
+bool KEnsureAppUserModelID();
+
 #endif

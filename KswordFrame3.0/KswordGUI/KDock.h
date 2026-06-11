@@ -8,6 +8,7 @@
 #include "Fl_Window.H"
 #include "Fl_Widget.H"
 
+#include <istream>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,8 @@ enum class KDockAreaPosition {
 };
 
 class KDockArea;
+class KDockFloatingWindow;
+class KDockLayoutNode;
 class KDockManager;
 class KDockWidget;
 
@@ -30,7 +33,8 @@ enum class KDockDropSide {
     Left,
     Right,
     Top,
-    Bottom
+    Bottom,
+    Center
 };
 
 // KDockDropScope separates main-window edge drops from dock-local split drops.
@@ -80,6 +84,21 @@ public:
     // Returns the stable title used by tabs and save/restore layout.
     const std::string& title() const;
 
+    // Stores an icon identifier for future resource-backed title/tab drawing; returns no value.
+    void setIconName(const std::string& iconName);
+
+    // Returns the reserved icon identifier, or an empty string when none was assigned.
+    const std::string& iconName() const;
+
+    // Sets the reserved pin state used by future auto-hide behavior; returns no value.
+    void setPinned(bool pinned);
+
+    // Returns true when the dock is currently marked pinned.
+    bool isPinned() const;
+
+    // Toggles the reserved pin state and redraws the title/tab chrome; returns no value.
+    void togglePinned();
+
     // Assigns the docking manager that resolves future drag drops; returns no value.
     void setDockManager(KDockManager* manager);
 
@@ -98,11 +117,17 @@ public:
     // Hides this dock and removes it from the active area; returns no value.
     void closeDock();
 
+    // Makes this dock the active tab inside its current area; returns no value.
+    void activateDock();
+
     // Recomputes content geometry after a dock resize or tab activation; returns no value.
     void layoutContent();
 
     // Returns true when this dock is hosted by a floating Fl_Window.
     bool isFloating() const;
+
+    // Writes floating host geometry into the references and returns true when floating.
+    bool floatingGeometry(int& root_x, int& root_y, int& width, int& height) const;
 
     // Keeps the title bar and content region aligned when FLTK resizes the dock.
     void resize(int x, int y, int w, int h) override;
@@ -110,6 +135,8 @@ public:
 private:
     // Allows KDockArea to clear the temporary floating host during redocking.
     friend class KDockArea;
+    friend class KDockFloatingWindow;
+    friend class KDockManager;
 
     // Detaches and deletes the temporary floating host window; returns no value.
     void detachFloatingWindow();
@@ -123,6 +150,15 @@ private:
     // Moves the floating host so the cursor keeps its title-bar offset.
     void moveFloatingWindowForDrag(int root_x, int root_y);
 
+    // Continues an active drag after the dock has been reparented to a floating window.
+    void continueFloatingDrag(int root_x, int root_y);
+
+    // Finishes an active drag, then either redocks or keeps the dock floating.
+    void finishFloatingDrag(int root_x, int root_y);
+
+    // Returns true while a title/tab drag should be proxied by the floating window.
+    bool hasActiveFloatingDrag() const;
+
     // Returns true when a local point is inside the title bar drag region.
     bool inTitleBar(int local_x, int local_y) const;
 
@@ -132,12 +168,17 @@ private:
     // Returns true when a local point is inside the float button rectangle.
     bool inFloatButton(int local_x, int local_y) const;
 
+    // Returns true when a local point is inside the reserved pin button rectangle.
+    bool inPinButton(int local_x, int local_y) const;
+
 private:
     std::string title_;
+    std::string icon_name_;
     Fl_Widget* content_;
     KDockManager* manager_;
     KDockArea* area_;
     Fl_Window* floating_window_;
+    bool pinned_;
     bool dragging_;
     bool drag_started_;
     bool layouting_content_;
@@ -162,6 +203,9 @@ public:
     // Adds a dock widget to this tab set and makes it active; returns no value.
     void addDockWidget(KDockWidget* widget);
 
+    // Inserts a dock widget at a tab index and makes it active; returns no value.
+    void insertDockWidget(KDockWidget* widget, int index);
+
     // Removes a dock widget without deleting it; returns no value.
     void removeDockWidget(KDockWidget* widget);
 
@@ -171,14 +215,35 @@ public:
     // Returns the active dock widget pointer, or nullptr when the area is empty.
     KDockWidget* activeDockWidget() const;
 
+    // Returns the active tab index, or -1 when no dock is present.
+    int activeIndex() const;
+
+    // Sets the active tab by index when valid; returns no value.
+    void setActiveIndex(int index);
+
     // Returns the number of dock widgets currently tabbed in this area.
     int dockCount() const;
 
     // Returns the dock widget at index, or nullptr when index is out of range.
     KDockWidget* dockAt(int index) const;
 
+    // Returns the index for a dock widget, or -1 when it is not in this area.
+    int indexOfDockWidget(KDockWidget* widget) const;
+
     // Returns the fixed manager position represented by this area.
     KDockAreaPosition position() const;
+
+    // Stores a stable layout id used by save/restore; returns no value.
+    void setLayoutId(const std::string& layoutId);
+
+    // Returns the stable layout id used by save/restore.
+    const std::string& layoutId() const;
+
+    // Marks whether this is one of the manager's five persistent default areas.
+    void setDefaultArea(bool defaultArea);
+
+    // Returns true for persistent main-window areas that are hidden instead of deleted.
+    bool isDefaultArea() const;
 
     // Recalculates tab/content geometry and active visibility; returns no value.
     void layoutDocks();
@@ -192,22 +257,39 @@ private:
 
 private:
     KDockAreaPosition position_;
+    std::string layout_id_;
     std::vector<KDockWidget*> docks_;
     int active_index_;
+    int hover_index_;
+    bool default_area_;
     bool layouting_docks_;
+    bool tab_dragging_;
+    int tab_drag_index_;
+    int tab_drag_start_root_x_;
+    int tab_drag_start_root_y_;
+    KDockWidget* tab_drag_widget_;
 };
 
-// KDockManager arranges left/right/top/bottom/center areas and resolves drag drops.
+// KDockManager arranges persistent main targets plus dynamic split areas.
 class KDockManager : public Fl_Group {
 public:
     // Creates all five dock areas and lays them out inside the given rectangle.
     KDockManager(int x, int y, int w, int h, const char* label = nullptr);
+
+    // Releases split-tree bookkeeping; FLTK keeps normal child widget ownership.
+    ~KDockManager() override;
 
     // Draws child dock areas and the optional drag/drop overlay guides.
     void draw() override;
 
     // Adds a dock widget to the requested area and records it for restore lookup.
     void addDockWidget(KDockAreaPosition position, KDockWidget* widget);
+
+    // Tabs second dock into the same area as first dock; returns no value.
+    void tabifyDockWidget(KDockWidget* first, KDockWidget* second);
+
+    // Splits first dock's area and places second dock on the requested side.
+    void splitDockWidget(KDockWidget* first, KDockWidget* second, KDockDropSide side);
 
     // Returns the dock area for a position; the pointer is owned by the manager.
     KDockArea* area(KDockAreaPosition position) const;
@@ -227,13 +309,16 @@ public:
     // Restores a saveLayout() string by matching registered dock titles.
     bool restoreLayout(const std::string& layoutText);
 
-    // Recomputes the five-region geometry and area visibility; returns no value.
+    // Recomputes the split-tree geometry and area visibility; returns no value.
     void layoutAreas();
 
     // Keeps all dock areas aligned with the manager after FLTK resizes it.
     void resize(int x, int y, int w, int h) override;
 
 private:
+    // Lets dock widgets notify the manager when floating/closing leaves areas empty.
+    friend class KDockWidget;
+
     // Adds a dock pointer to the registry once so restoreLayout can find it later.
     void rememberDock(KDockWidget* widget);
 
@@ -243,17 +328,62 @@ private:
     // Removes a dock from every managed area before moving it elsewhere.
     void removeDockFromAreas(KDockWidget* widget);
 
+    // Moves a dock into a specific leaf area without creating duplicate tabs.
+    void dockWidgetToArea(KDockWidget* widget, KDockArea* target);
+
+    // Ensures the persistent main edge/center area exists in the split tree.
+    KDockArea* ensureMainAreaInTree(KDockAreaPosition position);
+
+    // Splits an existing leaf area and returns the newly-created target area.
+    KDockArea* splitAreaForDrop(KDockArea* sourceArea, KDockDropSide side);
+
+    // Creates a manager-owned dynamic area with an automatically generated id.
+    KDockArea* createDynamicArea(KDockAreaPosition position);
+
+    // Creates or reuses a manager-owned area with a restore-provided layout id.
+    KDockArea* createAreaForRestore(const std::string& layoutId, KDockAreaPosition position);
+
+    // Adds an area pointer to the manager registry once; returns no value.
+    void registerArea(KDockArea* dockArea);
+
+    // Returns an area by layout id, or nullptr when no area is registered.
+    KDockArea* areaByLayoutId(const std::string& layoutId) const;
+
+    // Returns true when the area currently appears as a leaf in the split tree.
+    bool areaIsInLayout(KDockArea* dockArea) const;
+
+    // Removes empty non-center areas from the split tree and deletes dynamic ones.
+    void cleanupEmptyAreas();
+
+    // Recursively deletes split-tree nodes without deleting FLTK dock areas.
+    void deleteLayoutTree(KDockLayoutNode* node);
+
+    // Deletes all dynamic areas after their docks have been detached for restore.
+    void deleteDynamicAreas();
+
+    // Resets registered docks to a hidden, unmanaged state before restore.
+    void resetDocksForRestore();
+
+    // Restores the original v1 layout format for backward compatibility.
+    bool restoreLayoutV1(std::istream& input);
+
+    // Restores the v2 layout format including split nodes and floating geometry.
+    bool restoreLayoutV2(std::istream& input);
+
     // Maps root-screen coordinates into the nearest manager side position.
     KDockAreaPosition dropPositionForRootPoint(int root_x, int root_y) const;
 
     // Computes the precise overlay/drop target for one root-screen point.
     KDockDropTarget dropTargetForRootPoint(KDockWidget* widget, int root_x, int root_y) const;
 
-    // Converts a computed target into the current fixed-region layout position.
+    // Converts a computed target into the nearest stable main-window position.
     KDockAreaPosition positionForDropTarget(const KDockDropTarget& target) const;
 
     // Draws the active drop overlay guide set when a drag target is valid.
     void drawDropOverlay();
+
+    // Recursively lays out one split-tree node inside a manager-local rectangle.
+    void layoutNode(KDockLayoutNode* node, int node_x, int node_y, int node_w, int node_h);
 
 private:
     KDockArea* left_;
@@ -261,9 +391,12 @@ private:
     KDockArea* top_;
     KDockArea* bottom_;
     KDockArea* center_;
+    KDockLayoutNode* root_node_;
+    std::vector<KDockArea*> all_areas_;
     std::vector<KDockWidget*> known_docks_;
     KDockDropTarget active_drop_target_;
     KDockWidget* dragging_widget_;
+    int next_area_id_;
     int left_width_;
     int right_width_;
     int top_height_;

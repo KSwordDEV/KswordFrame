@@ -33,7 +33,7 @@
     <ClCompile Include="KswordGUI\KswordStyle.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-  <ClCompile Include="KswordGUI\KDock.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KIcon.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KImage.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTable.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTheme.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KWidgetFactories.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KWidgets.cpp"><Filter>源文件</Filter></ClCompile></ItemGroup>
+  <ClCompile Include="KswordGUI\KDataView.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KDock.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KIcon.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KImage.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KLayout.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KNavigation.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KOverlay.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTable.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTheme.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTitleBar.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KVisual.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KWidgetFactories.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KWidgets.cpp"><Filter>源文件</Filter></ClCompile></ItemGroup>
   <ItemGroup>
     <ClInclude Include="KswordWinAPICore\ksword.h">
       <Filter>头文件</Filter>
@@ -47,5 +47,19 @@
     <ClInclude Include="KswordGUI\KswordStyle.h">
       <Filter>头文件</Filter>
     </ClInclude>
-  <ClInclude Include="KswordGUI\KDock.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KIcon.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KImage.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KTheme.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KWidgets.h"><Filter>头文件</Filter></ClInclude></ItemGroup>
+    <ClInclude Include="resource.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+  <ClInclude Include="KswordGUI\KDataView.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KDock.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KIcon.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KImage.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KLayout.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KNavigation.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KOverlay.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KTheme.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KTitleBar.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KVisual.h"><Filter>头文件</Filter></ClInclude><ClInclude Include="KswordGUI\KWidgets.h"><Filter>头文件</Filter></ClInclude></ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="KswordFrame3.0.rc">
+      <Filter>资源文件</Filter>
+    </ResourceCompile>
+    <Image Include="Resources\app.ico">
+      <Filter>资源文件</Filter>
+    </Image>
+    <Image Include="Resources\app_logo.png">
+      <Filter>资源文件</Filter>
+    </Image>
+  </ItemGroup>
 </Project>
