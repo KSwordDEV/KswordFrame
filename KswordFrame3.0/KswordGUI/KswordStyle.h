@@ -6,6 +6,7 @@
 #include "KTheme.h"
 #include "KIcon.h"
 #include "KImage.h"
+#include "KLayeredWindow.h"
 #include "KTitleBar.h"
 #include "KWidgets.h"
 
