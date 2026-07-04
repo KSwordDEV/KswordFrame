@@ -6,6 +6,7 @@
 #include "Fl_Group.H"
 #include "Fl_Widget.H"
 #include "Fl_Window.H"
+#include "Fl_Double_Window.H"
 
 #include <string>
 #include <vector>
@@ -185,7 +186,7 @@ private:
 };
 
 // KCommandPalette is a borderless modal shell for command search and keyboard selection.
-class KCommandPalette : public Fl_Window {
+class KCommandPalette : public Fl_Double_Window {
 public:
     // Creates a command palette window; commands are supplied later through setItems().
     KCommandPalette(int x, int y, int w, int h, const char* label = nullptr);

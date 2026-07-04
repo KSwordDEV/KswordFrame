@@ -1,6 +1,7 @@
 #include "KDock.h"
 #include "KTheme.h"
 #include "Fl.H"
+#include "Fl_Double_Window.H"
 #include "fl_draw.H"
 #include <algorithm>
 #include <cctype>
@@ -66,12 +67,19 @@ public:
 // the manager.  FLTK can deliver drag/release events to the grabbed window
 // instead of the reparented KDockWidget, so this window forwards those events
 // back to the dock and keeps drag-out/redock interaction deterministic.
-class KDockFloatingWindow : public Fl_Window {
+class KDockFloatingWindow : public Fl_Double_Window {
 public:
-    // Creates a regular top-level window and stores the dock that owns it.
+    // Creates a borderless top-level host and stores the dock that owns it. The
+    // host is intentionally frameless: the KDockWidget draws its own title bar
+    // (with close/float/pin buttons) at client (0,0), and the drag math positions
+    // the window at root-cursor minus the grab offset. A native caption would push
+    // the client area down by the caption height, so the grabbed title would trail
+    // the cursor by that amount ("not following the mouse"). Frameless keeps
+    // client == window, so the dock stays exactly under the cursor while dragging.
     KDockFloatingWindow(int x, int y, int w, int h, const char* title, KDockWidget* dock)
-        : Fl_Window(x, y, w, h, title),
+        : Fl_Double_Window(x, y, w, h, title),
         dock_(dock) {
+        border(0);
     }
 
     // Rebinds the proxied dock when the host is reused; returns no value.
@@ -91,7 +99,7 @@ public:
                 return 1;
             }
         }
-        return Fl_Window::handle(event);
+        return Fl_Double_Window::handle(event);
     }
 
 private:

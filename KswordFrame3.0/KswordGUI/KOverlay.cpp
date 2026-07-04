@@ -43,7 +43,7 @@ int NextEnabledMenuRow(const std::vector<KContextMenuItem>& items, int start, in
 }
 
 KToast::KToast(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : ""), text_(label ? label : ""), kind_(KToastKind::Info), duration_(3.0), accent_color_(FL_BACKGROUND_COLOR) {
+    : Fl_Double_Window(x, y, w, h, label ? label : ""), text_(label ? label : ""), kind_(KToastKind::Info), duration_(3.0), accent_color_(FL_BACKGROUND_COLOR) {
     // Toasts are borderless self-painted windows, so title-bar and Dock code are not touched.
     border(0); box(FL_FLAT_BOX); end();
 }
@@ -61,7 +61,7 @@ void KToast::draw() {
 }
 
 KTooltip::KTooltip(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : ""), text_(label ? label : "") {
+    : Fl_Double_Window(x, y, w, h, label ? label : ""), text_(label ? label : "") {
     // Tooltips are paint-only popups with no children.
     border(0); box(FL_FLAT_BOX); end();
 }
@@ -76,7 +76,7 @@ void KTooltip::draw() {
 }
 
 KPopover::KPopover(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : ""), title_(label ? label : ""), content_() {
+    : Fl_Double_Window(x, y, w, h, label ? label : ""), title_(label ? label : ""), content_() {
     // Popovers provide a themed content bubble without assuming child controls.
     border(0); box(FL_FLAT_BOX); end();
 }
@@ -92,7 +92,7 @@ void KPopover::draw() {
 }
 
 KModalDialog::KModalDialog(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : "Dialog"), title_(label ? label : "Dialog"), message_(), primary_text_("OK"), secondary_text_("Cancel"), result_(-1) {
+    : Fl_Double_Window(x, y, w, h, label ? label : "Dialog"), title_(label ? label : "Dialog"), message_(), primary_text_("OK"), secondary_text_("Cancel"), result_(-1) {
     // The dialog is modal and self-drawn; it avoids the custom title-bar subsystem by design.
     set_modal(); border(0); box(FL_FLAT_BOX); end();
 }
@@ -119,11 +119,11 @@ int KModalDialog::handle(int event) {
         if (ey >= by && ey < by + 30 && ex >= w() - 104 && ex < w() - 20) { result_ = 1; do_callback(); hide(); return 1; }
         if (ey >= by && ey < by + 30 && ex >= w() - 198 && ex < w() - 114) { result_ = 0; do_callback(); hide(); return 1; }
     }
-    return Fl_Window::handle(event);
+    return Fl_Double_Window::handle(event);
 }
 
 KDrawer::KDrawer(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : "Drawer"), title_(label ? label : "Drawer"), content_(), side_(KDrawerSide::Right) {
+    : Fl_Double_Window(x, y, w, h, label ? label : "Drawer"), title_(label ? label : "Drawer"), content_(), side_(KDrawerSide::Right) {
     // Drawers are self-painted side panels and can host caller children if added manually later.
     border(0); box(FL_FLAT_BOX); end();
 }
@@ -206,7 +206,7 @@ void KLoadingOverlay::draw() {
 }
 
 KContextMenu::KContextMenu(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : ""), items_(), active_index_(-1), selected_index_(-1), row_height_(28) {
+    : Fl_Double_Window(x, y, w, h, label ? label : ""), items_(), active_index_(-1), selected_index_(-1), row_height_(28) {
     // Context menus are modal popups with keyboard and mouse selection.
     border(0); box(FL_FLAT_BOX); end();
 }
@@ -247,7 +247,7 @@ int KContextMenu::handle(int event) {
         if (row >= 0 && row < static_cast<int>(items_.size()) && items_[row].enabled && !items_[row].separator) { selected_index_ = row; do_callback(); hide(); return 1; }
         hide(); return 1;
     }
-    return Fl_Window::handle(event);
+    return Fl_Double_Window::handle(event);
 }
 
 KModalMask* KCreateModalMask(int x, int y, int w, int h, const char* label) { return new KModalMask(x, y, w, h, label); }

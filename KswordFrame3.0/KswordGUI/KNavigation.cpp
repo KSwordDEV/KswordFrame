@@ -258,7 +258,7 @@ int KTreeView::handle(int event) {
 }
 
 KCommandPalette::KCommandPalette(int x, int y, int w, int h, const char* label)
-    : Fl_Window(x, y, w, h, label ? label : "Command Palette"), commands_(), query_(), placeholder_("Type a command"), active_index_(0), selected_command_(-1) {
+    : Fl_Double_Window(x, y, w, h, label ? label : "Command Palette"), commands_(), query_(), placeholder_("Type a command"), active_index_(0), selected_command_(-1) {
     // Palette is modal and self-painted; no title bar or child controls are required.
     border(0); set_modal(); box(FL_FLAT_BOX); end();
 }
@@ -303,7 +303,7 @@ int KCommandPalette::handle(int event) {
         const char* text = Fl::event_text(); if (text && Fl::event_length() > 0 && static_cast<unsigned char>(text[0]) >= 32) { query_.append(text, static_cast<std::size_t>(Fl::event_length())); active_index_ = 0; redraw(); return 1; }
     }
     if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) { const int row = (Fl::event_y() - 56) / 42; const std::vector<int> visible = filteredIndexes(); if (row >= 0 && row < static_cast<int>(visible.size()) && commands_[visible[row]].enabled) { active_index_ = row; selected_command_ = visible[row]; do_callback(); hide(); return 1; } }
-    return Fl_Window::handle(event);
+    return Fl_Double_Window::handle(event);
 }
 
 KSectionHeader::KSectionHeader(int x, int y, int w, int h, const char* label)

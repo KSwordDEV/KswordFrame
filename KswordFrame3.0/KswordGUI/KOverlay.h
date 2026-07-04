@@ -5,6 +5,7 @@
 
 #include "Fl_Widget.H"
 #include "Fl_Window.H"
+#include "Fl_Double_Window.H"
 
 #include <string>
 #include <vector>
@@ -13,7 +14,7 @@
 enum class KToastKind { Info, Success, Warning, Danger };
 
 // KToast is a small borderless popup notification with themed semantic state.
-class KToast : public Fl_Window {
+class KToast : public Fl_Double_Window {
 public:
     // Creates a toast window; label initializes the visible message.
     KToast(int x, int y, int w, int h, const char* label = nullptr);
@@ -37,7 +38,7 @@ private:
 };
 
 // KTooltip is a borderless text hint window for hover help.
-class KTooltip : public Fl_Window {
+class KTooltip : public Fl_Double_Window {
 public:
     // Creates a tooltip with optional text.
     KTooltip(int x, int y, int w, int h, const char* label = nullptr);
@@ -52,7 +53,7 @@ private:
 };
 
 // KPopover is a borderless content bubble with title and body text.
-class KPopover : public Fl_Window {
+class KPopover : public Fl_Double_Window {
 public:
     // Creates a popover shell with optional title text.
     KPopover(int x, int y, int w, int h, const char* label = nullptr);
@@ -70,7 +71,7 @@ private:
 };
 
 // KModalDialog is a basic themed modal shell with primary and secondary actions.
-class KModalDialog : public Fl_Window {
+class KModalDialog : public Fl_Double_Window {
 public:
     // Creates a modal dialog with title initialized from label.
     KModalDialog(int x, int y, int w, int h, const char* label = nullptr);
@@ -102,7 +103,7 @@ private:
 enum class KDrawerSide { Left, Right, Top, Bottom };
 
 // KDrawer is a flat borderless side panel shell for transient content.
-class KDrawer : public Fl_Window {
+class KDrawer : public Fl_Double_Window {
 public:
     // Creates a drawer shell with optional title text.
     KDrawer(int x, int y, int w, int h, const char* label = nullptr);
@@ -203,7 +204,7 @@ struct KContextMenuItem {
 };
 
 // KContextMenu is an enhanced themed popup menu with checked/disabled/separator rows.
-class KContextMenu : public Fl_Window {
+class KContextMenu : public Fl_Double_Window {
 public:
     // Creates an empty context menu popup.
     KContextMenu(int x, int y, int w, int h, const char* label = nullptr);

@@ -106,6 +106,12 @@ private:
 #define COLOR_BORDER_BLACK   (KThemeManager::instance().theme().text)
 #define COLOR_PUSHED_DOWN    (KThemeManager::instance().theme().pressed)
 
+// Returns the shared flat box type that fills with the widget color and strokes
+// a 1px themed border. Editable/selectable controls (inputs, choices, sliders,
+// value fields, progress) use it so they stay visible on same-colored panels and
+// match the app's flat-with-border language. Registered by InitFlatThemeGlobal().
+Fl_Boxtype KThemeInputBoxtype();
+
 // Initializes global FLTK font and theme defaults; returns no value.
 void InitFlatThemeGlobal();
 

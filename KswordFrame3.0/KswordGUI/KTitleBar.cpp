@@ -20,9 +20,8 @@
 #include "fl_draw.H"
 
 #include <algorithm>
-#include <cstdlib>
 #include <fstream>
-#include <sstream>
+#include <string>
 #include <vector>
 
 // The bundled FLTK headers in this repository are included without an FL/
@@ -35,24 +34,11 @@ constexpr int kTitleBarHeight = 42;
 constexpr int kCaptionButtonWidth = 46;
 constexpr int kCaptionIconSize = 24;
 constexpr int kLogoTargetHeight = 26;
-constexpr int kSnapEdgeMargin = 8;
-constexpr int kMinimumRestoreWidth = 360;
-constexpr int kMinimumRestoreHeight = 240;
 constexpr int kMinimumResizeBorder = 6;
 const wchar_t kChromeWndProcProp[] = L"KswordFrame3.CustomChrome.PreviousWndProc";
 const wchar_t kChromeWindowProp[] = L"KswordFrame3.CustomChrome.FlWindow";
 
-// EdgeSnap describes the basic Aero Snap target selected by a drag release.
-// Input comes from root-screen cursor coordinates; None means keep normal bounds.
-enum class EdgeSnap {
-    None,
-    Top,
-    Left,
-    Right
-};
-
 // ClampByte keeps manual color blending inside the displayable 8-bit range.
-// Input is an integer channel candidate; output is a valid byte channel.
 unsigned char ClampByte(int value) {
     if (value < 0) {
         return 0;
@@ -61,15 +47,6 @@ unsigned char ClampByte(int value) {
         return 255;
     }
     return static_cast<unsigned char>(value);
-}
-
-// ClampInt constrains integer geometry values to a safe range. Inputs are the
-// candidate and inclusive bounds; output is the clamped value.
-int ClampInt(int value, int minValue, int maxValue) {
-    if (maxValue < minValue) {
-        return minValue;
-    }
-    return std::max(minValue, std::min(value, maxValue));
 }
 
 // BlendColor approximates alpha composition for FLTK colors, which are drawn as
@@ -93,7 +70,6 @@ Fl_Color BlendColor(Fl_Color foreground, Fl_Color background, double opacity) {
 }
 
 // FileExists checks whether a path points to a readable filesystem object.
-// Input is a UTF-8/narrow path used by this Win32 project; output is true when present.
 bool FileExists(const std::string& path) {
     if (path.empty()) {
         return false;
@@ -102,8 +78,7 @@ bool FileExists(const std::string& path) {
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-// DirectoryOf extracts the parent directory from a Windows path. Input is a path
-// string; output is an empty string when no separator exists.
+// DirectoryOf extracts the parent directory from a Windows path.
 std::string DirectoryOf(const std::string& path) {
     const std::size_t pos = path.find_last_of("\\/");
     if (pos == std::string::npos) {
@@ -112,8 +87,7 @@ std::string DirectoryOf(const std::string& path) {
     return path.substr(0, pos);
 }
 
-// JoinPath appends a relative path to a base directory. Inputs are narrow paths;
-// output uses a backslash separator because this project targets Windows.
+// JoinPath appends a relative path to a base directory using a backslash.
 std::string JoinPath(const std::string& base, const std::string& child) {
     if (base.empty()) {
         return child;
@@ -125,8 +99,7 @@ std::string JoinPath(const std::string& base, const std::string& child) {
     return base + "\\" + child;
 }
 
-// ExecutableDirectory returns the directory containing the running module. It is
-// used only as a fallback when embedded RCDATA extraction is unavailable.
+// ExecutableDirectory returns the directory containing the running module.
 std::string ExecutableDirectory() {
     char modulePath[MAX_PATH] = {};
     const DWORD written = ::GetModuleFileNameA(nullptr, modulePath, MAX_PATH);
@@ -137,7 +110,6 @@ std::string ExecutableDirectory() {
 }
 
 // ReadResourceBytes reads one RT_RCDATA resource from the current executable.
-// Input is a numeric resource id; output is an empty vector when not found.
 std::vector<unsigned char> ReadResourceBytes(int resourceId) {
     HMODULE module = ::GetModuleHandleW(nullptr);
     if (!module) {
@@ -161,8 +133,7 @@ std::vector<unsigned char> ReadResourceBytes(int resourceId) {
 }
 
 // ExtractResourceToTemp writes an embedded resource to a stable temp file for
-// FLTK image loaders that accept paths rather than memory buffers. Inputs are a
-// resource id and file suffix; output is the temp path or empty on failure.
+// FLTK image loaders that accept paths rather than memory buffers.
 std::string ExtractResourceToTemp(int resourceId, const char* fileName) {
     const std::vector<unsigned char> bytes = ReadResourceBytes(resourceId);
     if (bytes.empty() || !fileName || !*fileName) {
@@ -176,8 +147,6 @@ std::string ExtractResourceToTemp(int resourceId, const char* fileName) {
     }
 
     const std::string path = JoinPath(tempDir, std::string("KswordFrame3_0_") + fileName);
-    // Always rewrite the temp copy so replacing the project asset and rebuilding
-    // cannot accidentally display an older resource left by a previous run.
     std::ofstream out(path.c_str(), std::ios::binary);
     if (!out) {
         return "";
@@ -210,7 +179,6 @@ std::string ResolveProjectAsset(const char* relativePath) {
 }
 
 // WindowHandle maps an FLTK window to HWND only after the window has been shown.
-// Input may be null; output is null when no platform handle exists yet.
 HWND WindowHandle(Fl_Window* window) {
     if (!window) {
         return nullptr;
@@ -219,110 +187,17 @@ HWND WindowHandle(Fl_Window* window) {
 }
 
 // PointInRect tests absolute FLTK event coordinates against a simple rectangle.
-// Inputs are point and rect; output is true only inside the rect bounds.
 bool PointInRect(int px, int py, const KTitleBar::Rect& rect) {
     return rect.w > 0 && rect.h > 0 && px >= rect.x && px < rect.x + rect.w && py >= rect.y && py < rect.y + rect.h;
 }
 
-// DrawLineIcon resets the FLTK line style after custom caption button drawing.
-// Input is the desired color and line width; there is no return value.
+// SetCaptionLineStyle sets the color and width used to stroke caption glyphs.
 void SetCaptionLineStyle(Fl_Color color, int width) {
     fl_color(color);
     fl_line_style(FL_SOLID, width);
 }
 
-// ChromeSetWindowBounds applies outer window bounds in FLTK screen units. The
-// optional frame refresh is size-neutral: FLTK may run with a logical-to-physical
-// scale, so Win32 is asked only to recalc styles, never to resize with pixels.
-void ChromeSetWindowBounds(Fl_Window* window, const KTitleBar::Rect& bounds, bool refreshFrame) {
-    if (!window) {
-        return;
-    }
-
-    const int safeWidth = std::max(1, bounds.w);
-    const int safeHeight = std::max(1, bounds.h);
-    window->resize(bounds.x, bounds.y, safeWidth, safeHeight);
-
-    HWND hwnd = WindowHandle(window);
-    if (!hwnd) {
-        return;
-    }
-
-    ::SetWindowPos(
-        hwnd,
-        nullptr,
-        0,
-        0,
-        0,
-        0,
-        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-}
-
-// ChromeShowWindow is the only ShowWindow wrapper used by the custom chrome.
-// Input is an FLTK window and Win32 show command; output is true if Win32 handled it.
-bool ChromeShowWindow(Fl_Window* window, int command) {
-    HWND hwnd = WindowHandle(window);
-    if (!hwnd) {
-        return false;
-    }
-    ::ShowWindow(hwnd, command);
-    return true;
-}
-
-// WorkAreaForRootPoint returns the current monitor work area in FLTK logical
-// screen units. Inputs are root-screen cursor/window-center coordinates; output
-// is true only when FLTK reports a positive monitor work rectangle.
-bool WorkAreaForRootPoint(int rootX, int rootY, KTitleBar::Rect& area) {
-    int screenX = 0;
-    int screenY = 0;
-    int screenW = 0;
-    int screenH = 0;
-    Fl::screen_work_area(screenX, screenY, screenW, screenH, rootX, rootY);
-    if (screenW <= 0 || screenH <= 0) {
-        Fl::screen_work_area(screenX, screenY, screenW, screenH);
-    }
-    if (screenW <= 0 || screenH <= 0) {
-        return false;
-    }
-
-    area.x = screenX;
-    area.y = screenY;
-    area.w = screenW;
-    area.h = screenH;
-    return true;
-}
-
-// WorkAreaForWindow returns the current monitor work area in the same FLTK
-// coordinate space used by Fl_Window::resize(). This avoids mixing Win32
-// physical pixels with FLTK logical units on scaled displays.
-bool WorkAreaForWindow(Fl_Window* window, KTitleBar::Rect& area) {
-    if (window) {
-        const int centerX = window->x() + window->w() / 2;
-        const int centerY = window->y() + window->h() / 2;
-        if (WorkAreaForRootPoint(centerX, centerY, area)) {
-            return true;
-        }
-    }
-    return WorkAreaForRootPoint(Fl::event_x_root(), Fl::event_y_root(), area);
-}
-
-// SnapForCursor converts a root-screen drag point into a basic snap target.
-// Inputs are monitor work area and cursor coordinates; output is the edge target.
-EdgeSnap SnapForCursor(const KTitleBar::Rect& workArea, int rootX, int rootY) {
-    if (rootY <= workArea.y + kSnapEdgeMargin) {
-        return EdgeSnap::Top;
-    }
-    if (rootX <= workArea.x + kSnapEdgeMargin) {
-        return EdgeSnap::Left;
-    }
-    if (rootX >= workArea.x + workArea.w - kSnapEdgeMargin - 1) {
-        return EdgeSnap::Right;
-    }
-    return EdgeSnap::None;
-}
-
-// FindInstalledTitleBar detects a previously installed KTitleBar child. Input is
-// a window; output is the child pointer or nullptr when not present.
+// FindInstalledTitleBar detects a previously installed KTitleBar child.
 KTitleBar* FindInstalledTitleBar(Fl_Window* window) {
     if (!window) {
         return nullptr;
@@ -337,15 +212,13 @@ KTitleBar* FindInstalledTitleBar(Fl_Window* window) {
 }
 
 // PreviousChromeWndProc returns the FLTK window procedure saved before the
-// custom chrome subclass was installed. Input is an HWND; output may be null
-// only if subclass installation failed or the window is being destroyed.
+// custom chrome subclass was installed.
 WNDPROC PreviousChromeWndProc(HWND hwnd) {
     return reinterpret_cast<WNDPROC>(::GetPropW(hwnd, kChromeWndProcProp));
 }
 
 // CallPreviousChromeWndProc forwards messages to FLTK so normal double-buffered
-// client painting and control repaint behavior remain owned by FLTK. Inputs are
-// the original Win32 message parameters; output is the previous procedure result.
+// client painting and control repaint behavior remain owned by FLTK.
 LRESULT CallPreviousChromeWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     WNDPROC previous = PreviousChromeWndProc(hwnd);
     if (previous) {
@@ -354,24 +227,37 @@ LRESULT CallPreviousChromeWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
     return ::DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
-// WindowFromChromeProp maps a subclassed HWND back to its FLTK owner. Input is
-// the native window handle; output is null when no live FLTK window was recorded.
+// WindowFromChromeProp maps a subclassed HWND back to its FLTK owner.
 Fl_Window* WindowFromChromeProp(HWND hwnd) {
     return reinterpret_cast<Fl_Window*>(::GetPropW(hwnd, kChromeWindowProp));
 }
 
-// NativeResizeBorder returns the Win32 hit-test band in physical pixels. Input
-// is none; output is never smaller than a practical mouse target for borderless
-// resize on displays where Windows reports a very small padded frame.
+// NativeResizeBorder returns the Win32 hit-test band in physical pixels.
 int NativeResizeBorder() {
     const int frame = ::GetSystemMetrics(SM_CXSIZEFRAME);
     const int padded = ::GetSystemMetrics(SM_CXPADDEDBORDER);
     return std::max(kMinimumResizeBorder, frame + padded);
 }
 
-// ClientPointInCaptionButtonBand protects custom caption buttons from native
-// resize hit-tests. Inputs are the FLTK owner, HWND, and screen point; output is
-// true when the point falls over the minimize/maximize/close button strip.
+// TitleBarPhysicalHeight converts the logical title-bar height into client
+// pixels, accounting for any FLTK logical-to-physical display scale. Returns 0
+// when there is no installed title bar.
+int TitleBarPhysicalHeight(Fl_Window* window, HWND hwnd) {
+    KTitleBar* bar = FindInstalledTitleBar(window);
+    if (!bar || !window) {
+        return 0;
+    }
+    RECT clientRect = {};
+    if (!::GetClientRect(hwnd, &clientRect)) {
+        return 0;
+    }
+    const int clientHeight = std::max<LONG>(1, clientRect.bottom - clientRect.top);
+    const double scaleY = static_cast<double>(clientHeight) / std::max(1, window->h());
+    return static_cast<int>(bar->h() * scaleY + 0.5);
+}
+
+// ClientPointInCaptionButtonBand protects the minimize/maximize/close buttons
+// from native resize/caption hit-tests so FLTK still receives their clicks.
 bool ClientPointInCaptionButtonBand(Fl_Window* window, HWND hwnd, POINT screenPoint) {
     KTitleBar* bar = FindInstalledTitleBar(window);
     if (!bar || !window) {
@@ -389,12 +275,10 @@ bool ClientPointInCaptionButtonBand(Fl_Window* window, HWND hwnd, POINT screenPo
     }
 
     const int clientWidth = std::max<LONG>(1, clientRect.right - clientRect.left);
-    const int clientHeight = std::max<LONG>(1, clientRect.bottom - clientRect.top);
     const double scaleX = static_cast<double>(clientWidth) / std::max(1, window->w());
-    const double scaleY = static_cast<double>(clientHeight) / std::max(1, window->h());
     const int buttonSlots = bar->showMaximize() ? 3 : 2;
     const int buttonBand = static_cast<int>(kCaptionButtonWidth * buttonSlots * scaleX + 0.5);
-    const int titleHeight = static_cast<int>(bar->h() * scaleY + 0.5);
+    const int titleHeight = TitleBarPhysicalHeight(window, hwnd);
 
     return clientPoint.y >= 0 &&
            clientPoint.y < titleHeight &&
@@ -402,10 +286,37 @@ bool ClientPointInCaptionButtonBand(Fl_Window* window, HWND hwnd, POINT screenPo
            clientPoint.x < clientWidth;
 }
 
+// ClientPointInTitleBar reports whether a screen point falls over the draggable
+// title strip (used to classify the area as HTCAPTION for native window move).
+bool ClientPointInTitleBar(Fl_Window* window, HWND hwnd, POINT screenPoint) {
+    const int titleHeight = TitleBarPhysicalHeight(window, hwnd);
+    if (titleHeight <= 0) {
+        return false;
+    }
+    RECT clientRect = {};
+    if (!::GetClientRect(hwnd, &clientRect)) {
+        return false;
+    }
+    POINT clientPoint = screenPoint;
+    if (!::ScreenToClient(hwnd, &clientPoint)) {
+        return false;
+    }
+    return clientPoint.x >= clientRect.left && clientPoint.x < clientRect.right &&
+           clientPoint.y >= 0 && clientPoint.y < titleHeight;
+}
+
 // NativeResizeHitTest computes border and corner HT* codes for a borderless
-// window. Inputs are the HWND, owner, and WM_NCHITTEST lParam; output is an HT
-// code or HTNOWHERE when the point should remain normal FLTK client area.
+// resizable window. It returns HTNOWHERE when the point should not start a
+// resize (window not sizable, maximized, over the caption buttons, or interior).
 LRESULT NativeResizeHitTest(HWND hwnd, Fl_Window* window, LPARAM lParam) {
+    // No resize when the window is maximized or lacks a sizing frame (dialogs).
+    if (::IsZoomed(hwnd)) {
+        return HTNOWHERE;
+    }
+    if ((::GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME) == 0) {
+        return HTNOWHERE;
+    }
+
     RECT windowRect = {};
     if (!::GetWindowRect(hwnd, &windowRect)) {
         return HTNOWHERE;
@@ -452,31 +363,9 @@ LRESULT NativeResizeHitTest(HWND hwnd, Fl_Window* window, LPARAM lParam) {
     return HTNOWHERE;
 }
 
-// WindowMatchesMonitorWorkArea checks whether a manually resized borderless
-// window already occupies the monitor work area. Input is HWND; output supports
-// restoring the maximize icon correctly after minimize/taskbar restore.
-bool WindowMatchesMonitorWorkArea(HWND hwnd) {
-    RECT windowRect = {};
-    if (!::GetWindowRect(hwnd, &windowRect)) {
-        return false;
-    }
-
-    HMONITOR monitor = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO info = {};
-    info.cbSize = sizeof(info);
-    if (!monitor || !::GetMonitorInfoW(monitor, &info)) {
-        return false;
-    }
-
-    constexpr int kWorkAreaTolerance = 2;
-    return std::abs(windowRect.left - info.rcWork.left) <= kWorkAreaTolerance &&
-           std::abs(windowRect.top - info.rcWork.top) <= kWorkAreaTolerance &&
-           std::abs(windowRect.right - info.rcWork.right) <= kWorkAreaTolerance &&
-           std::abs(windowRect.bottom - info.rcWork.bottom) <= kWorkAreaTolerance;
-}
-
 // ApplyMonitorMaxInfo constrains native maximize operations to the taskbar-safe
-// monitor work area. Inputs are HWND and WM_GETMINMAXINFO lParam; return is none.
+// monitor work area so a frameless maximize never overhangs the monitor or hides
+// the taskbar.
 void ApplyMonitorMaxInfo(HWND hwnd, LPARAM lParam) {
     MINMAXINFO* minMax = reinterpret_cast<MINMAXINFO*>(lParam);
     if (!minMax) {
@@ -496,10 +385,17 @@ void ApplyMonitorMaxInfo(HWND hwnd, LPARAM lParam) {
     minMax->ptMaxPosition.y = work.top - monitorRect.top;
     minMax->ptMaxSize.x = work.right - work.left;
     minMax->ptMaxSize.y = work.bottom - work.top;
+    // FLTK and Win32 both have a say in maximum tracking size. Keep the maximum
+    // track ceiling at the monitor work area so native maximize, Aero Snap, and
+    // manual resize never get clamped back to the restore rectangle by stale
+    // FLTK sizing data. The actual child layout remains owned by the FLTK
+    // resizable widget selected by the caller.
+    minMax->ptMaxTrackSize.x = work.right - work.left;
+    minMax->ptMaxTrackSize.y = work.bottom - work.top;
 }
 
 // SyncTitleBarFromNativeSize mirrors native WM_SIZE changes into the FLTK title
-// bar only. Inputs are HWND, owner, and size code; output is none.
+// bar so its width and maximize/restore glyph always match the OS window state.
 void SyncTitleBarFromNativeSize(HWND hwnd, Fl_Window* window, WPARAM sizeCode) {
     if (!window || sizeCode == SIZE_MINIMIZED) {
         return;
@@ -510,24 +406,40 @@ void SyncTitleBarFromNativeSize(HWND hwnd, Fl_Window* window, WPARAM sizeCode) {
         return;
     }
 
-    const bool maximized = sizeCode == SIZE_MAXIMIZED || ::IsZoomed(hwnd) || WindowMatchesMonitorWorkArea(hwnd);
+    const bool maximized = sizeCode == SIZE_MAXIMIZED || ::IsZoomed(hwnd);
     bar->syncFromNativeWindow(window->w(), maximized);
 }
 
-// ChromeWindowProc adds only native-window polish around FLTK: it blocks full
-// background erase, exposes resize hit-tests, and forwards all normal messages
-// back to FLTK without injecting redraws during move/window-position messages.
+// ChromeWindowProc adds native-window polish around FLTK: it suppresses the
+// gray frame, marks the caption/resize regions, keeps maximize inside the work
+// area, and lets Windows own move/snap/double-click behavior for the title bar.
 LRESULT CALLBACK ChromeWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == WM_ERASEBKGND) {
-        // Returning non-zero tells Windows the client background is already
-        // handled by FLTK's buffered paint path, preventing erase-then-redraw
-        // flicker while the borderless window is moved.
+        // FLTK's buffered client paint already fills the surface; skipping the
+        // system erase avoids the erase-then-redraw flash while moving/resizing.
         return 1;
     }
 
+    if (message == WM_NCPAINT) {
+        // The whole HWND is client area (see WM_NCCALCSIZE), so there is no real
+        // non-client region to paint. Swallowing WM_NCPAINT stops DWM from
+        // stroking the thin gray sizing-border line that otherwise flickers at
+        // the window edges.
+        return 0;
+    }
+
+    if (message == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_KEYMENU) {
+        // Alt / F10 would open the invisible system menu and trap keyboard focus
+        // in menu mode (looks like a freeze). Real commands (SC_CLOSE from
+        // Alt+F4, SC_MINIMIZE/SC_MAXIMIZE/SC_RESTORE, native move/size) are not
+        // SC_KEYMENU and fall through to the previous procedure below.
+        return 0;
+    }
+
     if (message == WM_NCCALCSIZE && wParam == TRUE) {
-        // Keep any resizable native style invisible; the full HWND remains FLTK
-        // client area and KTitleBar draws the custom chrome.
+        // Keep the entire window as client area (frameless). WM_GETMINMAXINFO
+        // constrains the maximized rect to the monitor work area, so returning 0
+        // never overhangs the monitor or covers the taskbar.
         return 0;
     }
 
@@ -537,7 +449,17 @@ LRESULT CALLBACK ChromeWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
         if (resizeHit != HTNOWHERE) {
             return resizeHit;
         }
-        return CallPreviousChromeWndProc(hwnd, message, wParam, lParam);
+        POINT screenPoint = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        if (ClientPointInCaptionButtonBand(window, hwnd, screenPoint)) {
+            // Caption buttons stay client so FLTK receives the click.
+            return HTCLIENT;
+        }
+        if (ClientPointInTitleBar(window, hwnd, screenPoint)) {
+            // The rest of the title strip is the caption: Windows performs native
+            // move, Aero Snap, and double-click maximize/restore from here.
+            return HTCAPTION;
+        }
+        return HTCLIENT;
     }
 
     if (message == WM_GETMINMAXINFO) {
@@ -566,8 +488,7 @@ LRESULT CALLBACK ChromeWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
     return CallPreviousChromeWndProc(hwnd, message, wParam, lParam);
 }
 
-// InstallChromeSubclass attaches ChromeWindowProc once per HWND. Inputs are the
-// FLTK owner and native handle; output is true when the subclass is present.
+// InstallChromeSubclass attaches ChromeWindowProc once per HWND.
 bool InstallChromeSubclass(Fl_Window* window, HWND hwnd) {
     if (!window || !hwnd) {
         return false;
@@ -593,16 +514,15 @@ bool InstallChromeSubclass(Fl_Window* window, HWND hwnd) {
     return true;
 }
 
-// ShouldExposeOnTaskbar identifies the main app window without changing dialog
-// ownership. Input is an FLTK window; output is true only for the maximizable
-// custom-chrome window used as the primary application surface.
+// ShouldExposeOnTaskbar identifies the primary maximizable application window.
 bool ShouldExposeOnTaskbar(Fl_Window* window) {
     KTitleBar* bar = FindInstalledTitleBar(window);
     return bar && bar->showMaximize() && window && window->parent() == nullptr;
 }
 
-// ConfigureNativeAppWindow makes the primary borderless window a normal shell
-// app window. Inputs are the FLTK owner and HWND; output is none.
+// ConfigureNativeAppWindow gives the primary borderless window the native styles
+// that enable minimize, maximize, resize, Aero Snap, drop shadow, and a taskbar
+// button. Inputs are the FLTK owner and HWND; output is none.
 void ConfigureNativeAppWindow(Fl_Window* window, HWND hwnd) {
     if (!ShouldExposeOnTaskbar(window) || !hwnd) {
         return;
@@ -610,8 +530,15 @@ void ConfigureNativeAppWindow(Fl_Window* window, HWND hwnd) {
 
     KEnsureAppUserModelID();
 
+    // WS_MINIMIZEBOX/WS_MAXIMIZEBOX enable ShowWindow() minimize/maximize plus the
+    // taskbar animations; WS_SYSMENU keeps the taskbar context menu. WS_THICKFRAME
+    // must stay enabled even for a frameless window: Windows uses it to decide
+    // whether the HWND participates in edge resize, drag-to-top maximize, snap
+    // restore, and Win+arrow tiling. WM_NCCALCSIZE/WM_NCPAINT below still remove
+    // the native caption/border pixels, while WM_NCHITTEST supplies our custom
+    // resize and caption zones.
     LONG_PTR style = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
-    LONG_PTR desiredStyle = style | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME;
+    LONG_PTR desiredStyle = (style | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME) & ~(WS_CAPTION | WS_BORDER | WS_DLGFRAME);
     if (desiredStyle != style) {
         ::SetWindowLongPtrW(hwnd, GWL_STYLE, desiredStyle);
     }
@@ -641,20 +568,7 @@ KTitleBar::KTitleBar(int x, int y, int w, int h, const char* title, KTitleBarSty
     : Fl_Group(x, y, w, h, title),
       style_(style),
       show_maximize_(showMaximize),
-      dragging_(false),
-      drag_started_from_normal_(false),
-      restore_valid_(false),
-      chrome_state_(ChromeState::Normal),
-      drag_offset_x_(0),
-      drag_offset_y_(0),
-      drag_start_x_(0),
-      drag_start_y_(0),
-      drag_start_w_(0),
-      drag_start_h_(0),
-      restore_x_(0),
-      restore_y_(0),
-      restore_w_(0),
-      restore_h_(0),
+      maximized_(false),
       hover_button_(Button::None),
       pressed_button_(Button::None),
       title_(title ? title : "KswordFrame3.0"),
@@ -687,76 +601,63 @@ int KTitleBar::handle(int event) {
     const int event_x = Fl::event_x();
     const int event_y = Fl::event_y();
 
-    if (event == FL_ENTER || event == FL_MOVE) {
-        Button next = hitButton(event_x, event_y);
+    switch (event) {
+    case FL_ENTER:
+    case FL_MOVE: {
+        const Button next = hitButton(event_x, event_y);
         if (next != hover_button_) {
             hover_button_ = next;
             redraw();
         }
         return 1;
     }
-
-    if (event == FL_LEAVE) {
-        const bool changed = hover_button_ != Button::None || pressed_button_ != Button::None;
-        hover_button_ = Button::None;
-        pressed_button_ = Button::None;
-        if (changed) {
+    case FL_LEAVE: {
+        if (hover_button_ != Button::None || pressed_button_ != Button::None) {
+            hover_button_ = Button::None;
+            pressed_button_ = Button::None;
             redraw();
         }
         return 1;
     }
-
-    if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
-        const Button hit = hitButton(event_x, event_y);
-        if (hit != Button::None) {
-            pressed_button_ = hit;
-            redraw();
-            return 1;
-        }
-
-        if (inDraggableArea(event_x, event_y)) {
-            if (show_maximize_ && Fl::event_clicks() > 0) {
-                toggleMaximize();
+    case FL_PUSH: {
+        // Only the caption buttons are handled here. The draggable title area is
+        // classified as HTCAPTION by the chrome WndProc, so Windows already owns
+        // move / Aero Snap / double-click-maximize and those events never arrive.
+        if (Fl::event_button() == FL_LEFT_MOUSE) {
+            const Button hit = hitButton(event_x, event_y);
+            if (hit != Button::None) {
+                pressed_button_ = hit;
+                redraw();
                 return 1;
             }
-            beginMoveDrag();
+        }
+        break;
+    }
+    case FL_DRAG: {
+        if (pressed_button_ != Button::None) {
+            const Button next = hitButton(event_x, event_y);
+            if (next != hover_button_) {
+                hover_button_ = next;
+                redraw();
+            }
             return 1;
         }
+        break;
     }
-
-    if (event == FL_DRAG && dragging_) {
-        moveWindowForDrag();
-        return 1;
-    }
-
-    if (event == FL_DRAG && pressed_button_ != Button::None) {
-        Button next = hitButton(event_x, event_y);
-        if (next != hover_button_) {
-            hover_button_ = next;
-            redraw();
-        }
-        return 1;
-    }
-
-    if (event == FL_RELEASE) {
-        const bool wasDragging = dragging_;
+    case FL_RELEASE: {
         const Button released = pressed_button_;
         pressed_button_ = Button::None;
-        if (wasDragging && released == Button::None) {
-            // finishMoveDrag() needs dragging_ to remain true long enough to
-            // evaluate snap/maximize targets; it clears the flag before return.
-            finishMoveDrag();
-        }
-        else {
-            dragging_ = false;
-        }
-        if (released != Button::None && released == hitButton(event_x, event_y)) {
-            triggerButton(released);
-        }
-        if (released != Button::None || wasDragging) {
+        if (released != Button::None) {
+            if (released == hitButton(event_x, event_y)) {
+                triggerButton(released);
+            }
             redraw();
+            return 1;
         }
-        return 1;
+        break;
+    }
+    default:
+        break;
     }
 
     return Fl_Group::handle(event);
@@ -790,18 +691,15 @@ void KTitleBar::syncFromNativeWindow(int ownerWidth, bool maximized) {
     bool changed = false;
     const int safeWidth = std::max(1, ownerWidth);
     if (safeWidth != w() || x() != 0 || y() != 0 || h() != kTitleBarHeight) {
-        // WM_SIZE is the only native path that changes title-bar geometry; keep
+        // WM_SIZE is the only path that changes title-bar geometry; keep the
         // repaint local to this widget so child controls retain FLTK repainting.
         Fl_Group::resize(0, 0, safeWidth, kTitleBarHeight);
         changed = true;
     }
-
-    const ChromeState nextState = maximized ? ChromeState::Maximized : ChromeState::Normal;
-    if (!dragging_ && chrome_state_ != nextState) {
-        chrome_state_ = nextState;
+    if (maximized_ != maximized) {
+        maximized_ = maximized;
         changed = true;
     }
-
     if (changed) {
         redraw();
     }
@@ -948,7 +846,7 @@ void KTitleBar::drawButton(Button button) {
         fl_line(cx - 6, cy + 5, cx + 6, cy + 5);
     }
     else if (button == Button::Maximize) {
-        if (chrome_state_ == ChromeState::Maximized) {
+        if (maximized_) {
             fl_rect(cx - 5, cy - 3, 10, 8);
             fl_line(cx - 2, cy - 6, cx + 7, cy - 6);
             fl_line(cx + 7, cy - 6, cx + 7, cy + 1);
@@ -1008,262 +906,26 @@ void KTitleBar::triggerButton(Button button) {
     }
 }
 
-void KTitleBar::beginMoveDrag() {
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    // Capture the starting bounds before the first move so Snap restore uses
-    // the pre-drag normal geometry instead of the edge-aligned final geometry.
-    dragging_ = true;
-    drag_started_from_normal_ = chrome_state_ == ChromeState::Normal;
-    drag_start_x_ = owner->x();
-    drag_start_y_ = owner->y();
-    drag_start_w_ = owner->w();
-    drag_start_h_ = owner->h();
-    drag_offset_x_ = Fl::event_x_root() - owner->x();
-    drag_offset_y_ = Fl::event_y_root() - owner->y();
-}
-
-void KTitleBar::moveWindowForDrag() {
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    // A maximized or snapped borderless window restores on first drag movement,
-    // then the normal move path below keeps the restored window under the cursor.
-    if (chrome_state_ != ChromeState::Normal) {
-        restoreForInteractiveDrag();
-    }
-
-    const int nextX = Fl::event_x_root() - drag_offset_x_;
-    const int nextY = Fl::event_y_root() - drag_offset_y_;
-    applyWindowBounds({ nextX, nextY, owner->w(), owner->h() });
-}
-
-void KTitleBar::finishMoveDrag() {
-    if (!dragging_) {
-        return;
-    }
-
-    Fl_Window* owner = window();
-    if (!owner) {
-        dragging_ = false;
-        return;
-    }
-
-    if (!show_maximize_) {
-        dragging_ = false;
-        return;
-    }
-
-    KTitleBar::Rect work = { 0, 0, 0, 0 };
-    if (!WorkAreaForRootPoint(Fl::event_x_root(), Fl::event_y_root(), work)) {
-        dragging_ = false;
-        return;
-    }
-
-    // Match the basic Windows edge gestures on the monitor currently under the
-    // cursor: top maximizes, left/right snap to the corresponding half.
-    const EdgeSnap snap = SnapForCursor(work, Fl::event_x_root(), Fl::event_y_root());
-    if (snap == EdgeSnap::Top) {
-        maximizeWindow();
-    }
-    else if (snap == EdgeSnap::Left) {
-        snapWindow(ChromeState::SnappedLeft);
-    }
-    else if (snap == EdgeSnap::Right) {
-        snapWindow(ChromeState::SnappedRight);
-    }
-
-    dragging_ = false;
-}
-
 void KTitleBar::minimizeWindow() {
-    Fl_Window* owner = window();
-    if (!owner) {
+    HWND hwnd = WindowHandle(window());
+    if (hwnd) {
+        ::ShowWindow(hwnd, SW_MINIMIZE);
         return;
     }
-    if (ChromeShowWindow(owner, SW_MINIMIZE)) {
-        return;
+    if (window()) {
+        window()->iconize();
     }
-    owner->iconize();
 }
 
 void KTitleBar::toggleMaximize() {
     if (!show_maximize_) {
         return;
     }
-    if (chrome_state_ == ChromeState::Maximized) {
-        restoreWindow();
-    }
-    else {
-        maximizeWindow();
-    }
-}
-
-void KTitleBar::maximizeWindow() {
-    if (!show_maximize_) {
+    HWND hwnd = WindowHandle(window());
+    if (!hwnd) {
         return;
     }
-
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    KTitleBar::Rect work = { 0, 0, 0, 0 };
-    if (!WorkAreaForWindow(owner, work)) {
-        return;
-    }
-
-    storeRestoreGeometry();
-    applyWindowBounds(work);
-    chrome_state_ = ChromeState::Maximized;
-    redraw();
-}
-
-void KTitleBar::restoreWindow() {
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    KTitleBar::Rect bounds = { restore_x_, restore_y_, restore_w_, restore_h_ };
-    KTitleBar::Rect work = { 0, 0, 0, 0 };
-    if (!restore_valid_ && WorkAreaForWindow(owner, work)) {
-        bounds.w = std::max(1, work.w * 3 / 4);
-        bounds.h = std::max(1, work.h * 3 / 4);
-        bounds.x = work.x + (work.w - bounds.w) / 2;
-        bounds.y = work.y + (work.h - bounds.h) / 2;
-    }
-    else if (!restore_valid_) {
-        return;
-    }
-
-    if (WorkAreaForWindow(owner, work)) {
-        const int minWidth = std::min(kMinimumRestoreWidth, std::max(1, work.w));
-        const int minHeight = std::min(kMinimumRestoreHeight, std::max(1, work.h));
-        bounds.w = ClampInt(bounds.w, minWidth, std::max(1, work.w));
-        bounds.h = ClampInt(bounds.h, minHeight, std::max(1, work.h));
-        bounds.x = ClampInt(bounds.x, work.x, work.x + std::max(0, work.w - bounds.w));
-        bounds.y = ClampInt(bounds.y, work.y, work.y + std::max(0, work.h - bounds.h));
-    }
-
-    applyWindowBounds(bounds);
-    chrome_state_ = ChromeState::Normal;
-    redraw();
-}
-
-void KTitleBar::snapWindow(ChromeState snapState) {
-    if (!show_maximize_) {
-        return;
-    }
-    if (snapState != ChromeState::SnappedLeft && snapState != ChromeState::SnappedRight) {
-        return;
-    }
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    KTitleBar::Rect work = { 0, 0, 0, 0 };
-    if (!WorkAreaForWindow(owner, work)) {
-        return;
-    }
-
-    storeRestoreGeometry();
-    const int leftWidth = std::max(1, work.w / 2);
-    if (snapState == ChromeState::SnappedLeft) {
-        applyWindowBounds({ work.x, work.y, leftWidth, work.h });
-    }
-    else {
-        applyWindowBounds({ work.x + leftWidth, work.y, std::max(1, work.w - leftWidth), work.h });
-    }
-    chrome_state_ = snapState;
-    redraw();
-}
-
-void KTitleBar::restoreForInteractiveDrag() {
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    if (!restore_valid_) {
-        KTitleBar::Rect work = { 0, 0, 0, 0 };
-        if (WorkAreaForWindow(owner, work)) {
-            restore_w_ = std::max(1, work.w * 3 / 4);
-            restore_h_ = std::max(1, work.h * 3 / 4);
-            restore_x_ = work.x + (work.w - restore_w_) / 2;
-            restore_y_ = work.y + (work.h - restore_h_) / 2;
-        }
-        else {
-            restore_x_ = owner->x();
-            restore_y_ = owner->y();
-            restore_w_ = std::max(kMinimumRestoreWidth, owner->w() * 2 / 3);
-            restore_h_ = std::max(kMinimumRestoreHeight, owner->h() * 2 / 3);
-        }
-        restore_valid_ = true;
-    }
-
-    const int rootX = Fl::event_x_root();
-    const int rootY = Fl::event_y_root();
-    const double rawRatio = static_cast<double>(rootX - owner->x()) / std::max(1, owner->w());
-    const double ratio = std::max(0.15, std::min(0.85, rawRatio));
-    const int localTitleY = ClampInt(Fl::event_y() - y(), 8, std::max(8, kTitleBarHeight - 8));
-    const int nextX = rootX - static_cast<int>(restore_w_ * ratio);
-    const int nextY = rootY - localTitleY;
-
-    // Update drag offsets after restore so the same FL_DRAG event can continue
-    // through the normal movement path without a visible jump.
-    applyWindowBounds({ nextX, nextY, restore_w_, restore_h_ });
-    chrome_state_ = ChromeState::Normal;
-    drag_offset_x_ = rootX - nextX;
-    drag_offset_y_ = rootY - nextY;
-    redraw();
-}
-
-void KTitleBar::storeRestoreGeometry() {
-    Fl_Window* owner = window();
-    if (!owner) {
-        return;
-    }
-
-    if (chrome_state_ == ChromeState::Normal && dragging_ && drag_started_from_normal_ && drag_start_w_ > 0 && drag_start_h_ > 0) {
-        restore_x_ = drag_start_x_;
-        restore_y_ = drag_start_y_;
-        restore_w_ = drag_start_w_;
-        restore_h_ = drag_start_h_;
-    }
-    else if (chrome_state_ == ChromeState::Normal || !restore_valid_) {
-        restore_x_ = owner->x();
-        restore_y_ = owner->y();
-        restore_w_ = owner->w();
-        restore_h_ = owner->h();
-    }
-
-    restore_valid_ = restore_w_ > 0 && restore_h_ > 0;
-}
-
-void KTitleBar::applyWindowBounds(const Rect& bounds) {
-    Fl_Window* owner = window();
-    if (!owner || bounds.w <= 0 || bounds.h <= 0) {
-        return;
-    }
-
-    const bool sizeChanged = owner->w() != bounds.w || owner->h() != bounds.h;
-    ChromeSetWindowBounds(owner, bounds, sizeChanged);
-    if (sizeChanged) {
-        // Movement-only drags must not invalidate the whole window. FLTK keeps
-        // client controls painted; only actual size changes adjust this bar and
-        // refresh the layout baseline.
-        Fl_Group::resize(0, 0, bounds.w, kTitleBarHeight);
-        owner->init_sizes();
-        redraw();
-    }
+    ::ShowWindow(hwnd, ::IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
 }
 
 void KTitleBar::closeWindow() {
@@ -1282,13 +944,8 @@ void KTitleBar::drawFallbackIcon(int px, int py, int size) {
     fl_draw("K", px, py, size, size, FL_ALIGN_CENTER);
 }
 
-bool KTitleBar::inDraggableArea(int px, int py) const {
-    if (py < y() || py >= y() + h()) {
-        return false;
-    }
-    const Rect firstButton = buttonRect(Button::Minimize);
-    const int dragRight = firstButton.w > 0 ? firstButton.x : x() + w();
-    return px >= x() && px < dragRight;
+int KTitleBar::barHeight() {
+    return kTitleBarHeight;
 }
 
 int KTitleBarHeight() {
@@ -1319,6 +976,15 @@ bool KInstallTitleBar(Fl_Window* window, KTitleBarStyle style, bool showMaximize
         children.push_back(window->child(i));
     }
 
+    // Temporarily disable FLTK's group resize policy while adding the title bar.
+    // If the caller already selected a content root as window->resizable(), the
+    // intermediate height increase would otherwise stretch that root before we
+    // shift it down below the custom chrome. Restoring the pointer after the
+    // children move preserves responsive layouts without double-applying the
+    // title-bar offset.
+    Fl_Widget* previousResizable = window->resizable();
+    window->resizable(nullptr);
+
     window->border(0);
     const int oldWidth = window->w();
     const int oldHeight = window->h();
@@ -1336,6 +1002,7 @@ bool KInstallTitleBar(Fl_Window* window, KTitleBarStyle style, bool showMaximize
     KTitleBar* bar = new KTitleBar(0, 0, oldWidth, kTitleBarHeight, window->label(), style, showMaximize);
     Fl_Group::current(previous);
     window->add(bar);
+    window->resizable(previousResizable);
     window->init_sizes();
     KThemeManager::instance().ApplyTo(bar);
     window->redraw();

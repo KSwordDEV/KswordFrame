@@ -28,7 +28,7 @@ void ApplyInputStyle(Fl_Input_* input) {
         return;
     }
     const KTheme& theme = KThemeManager::instance().theme();
-    input->box(FL_FLAT_BOX);
+    input->box(KThemeInputBoxtype());
     input->color(theme.controlBg);
     input->textcolor(theme.text);
     input->selection_color(theme.selection);
@@ -45,7 +45,7 @@ void ApplyValuatorStyle(Fl_Valuator* valuator) {
         return;
     }
     const KTheme& theme = KThemeManager::instance().theme();
-    valuator->box(FL_FLAT_BOX);
+    valuator->box(KThemeInputBoxtype());
     valuator->color(theme.controlBg);
     valuator->selection_color(theme.primary);
     valuator->labelcolor(theme.text);
@@ -604,7 +604,7 @@ KTextDisplay::KTextDisplay(int x, int y, int w, int h, const char* label)
     // while the K wrapper only pins stable colors for focus, selection, and
     // scroll redraws.
     buffer(buffer_);
-    box(FL_FLAT_BOX);
+    box(KThemeInputBoxtype());
     color(theme.controlBg);
     textcolor(theme.text);
     selection_color(theme.selection);
@@ -976,7 +976,7 @@ void KTabs::draw() {
 
 KChoice::KChoice(int x, int y, int w, int h, const char* label)
     : Fl_Choice(x, y, w, h, label) {
-    box(FL_FLAT_BOX);
+    box(KThemeInputBoxtype());
     textfont(FL_HELVETICA);
     textsize(kWidgetFontSize);
     ApplyWidgetTextStyle(this);
@@ -991,7 +991,7 @@ KProgressBar::KProgressBar(int x, int y, int w, int h, const char* label)
     : Fl_Progress(x, y, w, h, label) {
     minimum(0);
     maximum(100);
-    box(FL_FLAT_BOX);
+    box(KThemeInputBoxtype());
     ApplyWidgetTextStyle(this);
 }
 
@@ -1106,7 +1106,7 @@ int KBrowser::handle(int event) {
 
 KMenuButton::KMenuButton(int x, int y, int w, int h, const char* label)
     : Fl_Menu_Button(x, y, w, h, label) {
-    box(FL_FLAT_BOX);
+    box(KThemeInputBoxtype());
     textfont(FL_HELVETICA);
     textsize(kWidgetFontSize);
     ApplyWidgetTextStyle(this);

@@ -9,6 +9,7 @@
 #define KSWORD_THEME_HAS_KIMAGE_VIEW 0
 #endif
 
+#include "Fl.H"
 #include "Fl_Box.H"
 #include "Fl_Choice.H"
 #include "Fl_Group.H"
@@ -68,7 +69,7 @@ void ApplyInputPalette(Fl_Input_* input, const KTheme& theme) {
     if (!input) {
         return;
     }
-    input->box(FL_FLAT_BOX);
+    input->box(KThemeInputBoxtype());
     input->color(theme.controlBg);
     input->textcolor(theme.text);
     input->selection_color(theme.selection);
@@ -84,7 +85,7 @@ void ApplyValuatorPalette(Fl_Valuator* valuator, const KTheme& theme) {
     if (!valuator) {
         return;
     }
-    valuator->box(FL_FLAT_BOX);
+    valuator->box(KThemeInputBoxtype());
     valuator->color(theme.controlBg);
     valuator->selection_color(theme.primary);
     valuator->labelcolor(theme.text);
@@ -146,7 +147,7 @@ void ApplyTextDisplayPalette(Fl_Text_Display* text_display, const KTheme& theme)
     // Text displays repaint internally on cursor, selection, and scrollbar
     // changes. Stable background/text/selection slots prevent those partial
     // paints from falling back to stale FLTK defaults.
-    text_display->box(FL_FLAT_BOX);
+    text_display->box(KThemeInputBoxtype());
     text_display->color(theme.controlBg);
     text_display->textcolor(theme.text);
     text_display->selection_color(theme.selection);
@@ -249,12 +250,12 @@ void KThemeManager::ApplyTo(Fl_Widget* widget) {
         table->selection_color(t.selection);
     }
     else if (auto* progress = dynamic_cast<Fl_Progress*>(widget)) {
-        progress->box(FL_FLAT_BOX);
+        progress->box(KThemeInputBoxtype());
         progress->color(t.controlBg);
         progress->selection_color(t.primary);
     }
     else if (auto* choice = dynamic_cast<Fl_Choice*>(widget)) {
-        choice->box(FL_FLAT_BOX);
+        choice->box(KThemeInputBoxtype());
         choice->color(t.controlBg);
         choice->textcolor(t.text);
         choice->selection_color(t.selection);
@@ -297,11 +298,19 @@ void KThemeManager::UnregisterWindow(Fl_Window* window) {
 }
 
 void KThemeManager::RefreshAll() {
+    // Only persistent top-level windows are ever registered here: transient
+    // dialogs and popup menus style themselves directly through ApplyTo() and
+    // never call RegisterWindow(), so windows_ cannot hold a dangling pointer
+    // (that was the theme-toggle access violation). Drop only defensive nulls,
+    // then restyle and repaint each registered window so a theme mode or accent
+    // change applies globally instead of only to the control that was clicked.
+    //
+    // Note: this must NOT filter by Fl::first_window(). RefreshAll() runs once
+    // during startup before the main window is show()n, when FLTK reports no live
+    // windows; erasing "not yet shown" entries there would permanently drop the
+    // main window and leave later toggles with nothing to refresh.
     windows_.erase(std::remove(windows_.begin(), windows_.end(), static_cast<Fl_Window*>(nullptr)), windows_.end());
     for (Fl_Window* window : windows_) {
-        // Theme changes are true global visual changes, so repaint each
-        // top-level once after the recursive style pass instead of redrawing
-        // every child independently.
         ApplyTo(window);
         window->redraw();
     }
@@ -344,10 +353,30 @@ bool KThemeManager::IsRegistered(Fl_Window* window) const {
     return std::find(windows_.begin(), windows_.end(), window) != windows_.end();
 }
 
+namespace {
+// DrawFlatBorderBox fills the interior with the widget color and strokes a single
+// pixel of the active theme border. It reads the border color live so a light/dark
+// or accent change repaints correctly, and keeps controls visible even when their
+// fill matches the panel behind them (white input on a white card).
+void DrawFlatBorderBox(int x, int y, int w, int h, Fl_Color c) {
+    fl_color(c);
+    fl_rectf(x, y, w, h);
+    fl_color(KThemeManager::instance().theme().border);
+    fl_rect(x, y, w, h);
+}
+}
+
+Fl_Boxtype KThemeInputBoxtype() {
+    return FL_FREE_BOXTYPE;
+}
+
 void InitFlatThemeGlobal() {
     Fl::set_font(FL_HELVETICA, "Microsoft YaHei");
     Fl::set_font(FL_HELVETICA_BOLD, "Microsoft YaHei");
     fl_font(FL_HELVETICA, kThemeFontSize);
+    // Register the shared flat-border box (1px inset) before any themed control is
+    // constructed or drawn, so inputs/sliders/choices are visible from the first paint.
+    Fl::set_boxtype(KThemeInputBoxtype(), DrawFlatBorderBox, 1, 1, 2, 2);
     KThemeManager::instance().RefreshAll();
 }
 

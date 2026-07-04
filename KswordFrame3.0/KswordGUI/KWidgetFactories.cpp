@@ -2,6 +2,7 @@
 #include "KTitleBar.h"
 
 #include "Fl_Window.H"
+#include "Fl_Double_Window.H"
 #include "fl_draw.H"
 
 #include <algorithm>
@@ -25,11 +26,11 @@ struct PopupMenuState {
 };
 
 // PopupMenuWindow closes when the user clicks outside its bounds.
-class PopupMenuWindow : public Fl_Window {
+class PopupMenuWindow : public Fl_Double_Window {
 public:
     // Creates a borderless popup at root-screen coordinates.
     explicit PopupMenuWindow(int x, int y, int w, int h)
-        : Fl_Window(x, y, w, h) {
+        : Fl_Double_Window(x, y, w, h) {
     }
 
     // Handles outside-click dismissal and delegates other events to Fl_Window.
@@ -42,7 +43,7 @@ public:
                 return 1;
             }
         }
-        return Fl_Window::handle(event);
+        return Fl_Double_Window::handle(event);
     }
 };
 
@@ -404,9 +405,13 @@ KStepper* KCreateStepper(int x, int y, int w, int h, const char* label) {
 }
 
 void KShowMessage(const char* title, const char* message) {
-    Fl_Window dialog(380, 170, title ? title : "Message");
+    Fl_Double_Window dialog(380, 170, title ? title : "Message");
     dialog.set_modal();
-    SetWindowStyle(&dialog);
+    // A transient stack window must not be registered for global theme refresh:
+    // once it is destroyed the manager would keep a dangling pointer. Apply the
+    // current theme once instead of routing through SetWindowStyle().
+    KThemeManager::instance().ApplyTo(&dialog);
+    dialog.redraw();
     dialog.begin();
     KText msg(20, 20, 340, 75, message ? message : "");
     msg.align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE);
@@ -448,7 +453,10 @@ int KShowPopupMenu(int x, int y, const std::vector<std::string>& items) {
 
     PopupMenuWindow menu_window(x, y, menu_width, menu_height);
     menu_window.border(0);
-    SetWindowStyle(&menu_window);
+    // Transient popup: style it once without registering it for global refresh,
+    // so its stack pointer can never dangle inside KThemeManager::RefreshAll().
+    KThemeManager::instance().ApplyTo(&menu_window);
+    menu_window.redraw();
     menu_window.set_modal();
     PopupMenuState state;
     state.window = &menu_window;

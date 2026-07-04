@@ -18,10 +18,13 @@ enum class KTitleBarStyle {
     Plain
 };
 
-// KTitleBar is an FLTK widget that replaces the native non-client title area.
-// Inputs are normal FLTK geometry, a title fallback, a fill style, and whether
-// the maximize/restore button should be active. It draws app branding plus
-// minimize/maximize/close buttons and returns standard FLTK event status codes.
+// KTitleBar draws the branded caption strip (icon, logo, min/max/close buttons)
+// that replaces the native title bar. It deliberately does NOT move, snap, or
+// maximize the window itself: the chrome window procedure marks the drag area as
+// HTCAPTION so Windows performs move / Aero Snap / double-click-maximize with its
+// own native behavior, and the caption buttons drive ShowWindow(). This keeps a
+// single source of truth for the window state (the OS) instead of a second,
+// hand-maintained one.
 class KTitleBar : public Fl_Group {
 public:
     // Creates a self-drawing title bar. It does not install itself into a window;
@@ -34,7 +37,8 @@ public:
     // Draws the selected background, app icon/logo, bottom divider, and caption buttons.
     void draw() override;
 
-    // Handles hover, click, drag, minimize, maximize/restore, and close actions.
+    // Handles only the caption buttons (hover, press, minimize/maximize/close).
+    // Window move/snap/restore are handled natively through the chrome WndProc.
     int handle(int event) override;
 
     // Updates the visual fill style and repaints; input is the new style, return is none.
@@ -49,8 +53,9 @@ public:
     // Returns true when the maximize/restore button is displayed.
     bool showMaximize() const;
 
-    // Synchronizes Win32 resize/maximize notifications back into the custom
-    // chrome. Inputs are the owner width and native maximized flag; return is none.
+    // Mirrors native WM_SIZE notifications into the bar: resizes the strip to the
+    // new owner width and records whether the OS window is maximized so the
+    // maximize/restore glyph matches reality. Return is none.
     void syncFromNativeWindow(int ownerWidth, bool maximized);
 
     // Small rectangle helper so button hit-tests do not depend on Win32 RECT.
@@ -61,6 +66,9 @@ public:
         int h;
     };
 
+    // Fixed title-bar height in FLTK logical units; shared with the chrome WndProc.
+    static int barHeight();
+
 private:
     // Internal caption-button identifier used by hit-testing and drawing.
     enum class Button {
@@ -68,15 +76,6 @@ private:
         Minimize,
         Maximize,
         Close
-    };
-
-    // Tracks the custom chrome placement mode so restore, snap, and button
-    // drawing stay synchronized without relying on native non-client state.
-    enum class ChromeState {
-        Normal,
-        Maximized,
-        SnappedLeft,
-        SnappedRight
     };
 
     // Loads embedded or project-local icon/logo images lazily; returns no value.
@@ -100,65 +99,22 @@ private:
     // Runs the action attached to a clicked caption button; returns no value.
     void triggerButton(Button button);
 
-    // Starts a manual window move based on root-screen mouse coordinates.
-    void beginMoveDrag();
-
-    // Moves the owning window while the title bar is dragged.
-    void moveWindowForDrag();
-
-    // Finishes a drag and applies edge snap if the cursor ended on a monitor edge.
-    void finishMoveDrag();
-
-    // Minimizes the owning window using Win32 when available or FLTK otherwise.
+    // Minimizes the owning window natively; returns no value.
     void minimizeWindow();
 
-    // Toggles maximized/restored geometry for the owning window.
+    // Toggles native maximize/restore for the owning window; returns no value.
     void toggleMaximize();
 
-    // Applies monitor work-area maximization and records restore geometry.
-    void maximizeWindow();
-
-    // Restores the last normal geometry recorded before maximize or snap.
-    void restoreWindow();
-
-    // Applies left/right half-screen snap using the current monitor work area.
-    void snapWindow(ChromeState snapState);
-
-    // Restores a maximized/snapped window at drag time and keeps it under the cursor.
-    void restoreForInteractiveDrag();
-
-    // Records normal bounds before entering a maximized or snapped chrome state.
-    void storeRestoreGeometry();
-
-    // Applies a window rectangle through the chrome wrapper and syncs the title bar.
-    void applyWindowBounds(const Rect& bounds);
-
-    // Hides the owning window. This is the close action for custom captions.
+    // Closes the owning window; returns no value.
     void closeWindow();
 
     // Draws a compact fallback K mark when the external icon cannot be loaded.
     void drawFallbackIcon(int px, int py, int size);
 
-    // Returns true when the absolute point is inside the drag-safe title area.
-    bool inDraggableArea(int px, int py) const;
-
 private:
     KTitleBarStyle style_;
     bool show_maximize_;
-    bool dragging_;
-    bool drag_started_from_normal_;
-    bool restore_valid_;
-    ChromeState chrome_state_;
-    int drag_offset_x_;
-    int drag_offset_y_;
-    int drag_start_x_;
-    int drag_start_y_;
-    int drag_start_w_;
-    int drag_start_h_;
-    int restore_x_;
-    int restore_y_;
-    int restore_w_;
-    int restore_h_;
+    bool maximized_;
     Button hover_button_;
     Button pressed_button_;
     std::string title_;
@@ -176,8 +132,9 @@ int KTitleBarHeight();
 // updated. Existing children are shifted down exactly once.
 bool KInstallTitleBar(Fl_Window* window, KTitleBarStyle style = KTitleBarStyle::Trapezoid, bool showMaximize = true);
 
-// Applies the executable icon resource to a shown Win32 window. Input may be
-// null or not-yet-shown; in those cases it is ignored and no value is returned.
+// Applies the executable icon resource to a shown Win32 window and installs the
+// custom-chrome subclass. Input may be null or not-yet-shown; in those cases it
+// is ignored and no value is returned.
 void KApplyWindowIcon(Fl_Window* window);
 
 #endif // KSWORD_GUI_KTITLEBAR_H
