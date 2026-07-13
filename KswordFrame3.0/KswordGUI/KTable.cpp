@@ -1,3 +1,13 @@
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#ifdef COLOR_BACKGROUND
+#undef COLOR_BACKGROUND
+#endif
+#endif
+
 #include "KWidgets.h"
 
 #include "KPaintDebug.h"
@@ -7,6 +17,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
 
 namespace {
 constexpr int kTableFontSize = 12;
@@ -93,6 +106,122 @@ void DrawTableDeadZone(KTable* table, int x, int y, int w, int h, Fl_Color color
     FillRectIfVisible(x, y + used_h, w, h - used_h, color);
     fl_pop_clip();
 }
+
+// ConstTableRows reads FLTK's row count through a non-mutating getter.  FLTK's
+// rows()/cols() accessors are not const-qualified, so this narrow wrapper keeps
+// KTable's clipboard API const without exposing const_cast at each call site.
+int ConstTableRows(const KTable* table) {
+    return table ? const_cast<KTable*>(table)->rows() : 0;
+}
+
+// ConstTableCols mirrors ConstTableRows for column count access and returns zero
+// for a null table pointer. The getter is read-only despite FLTK's signature.
+int ConstTableCols(const KTable* table) {
+    return table ? const_cast<KTable*>(table)->cols() : 0;
+}
+
+// BuildTabSeparatedRow returns one row as clipboard-friendly tab-separated
+// text. Inputs are a table pointer and row index; invalid inputs return empty.
+std::string BuildTabSeparatedRow(const KTable* table, int row) {
+    if (!table || row < 0 || row >= ConstTableRows(table)) {
+        return std::string();
+    }
+
+    std::string text;
+    for (int col = 0; col < ConstTableCols(table); ++col) {
+        if (col > 0) {
+            text.push_back('\t');
+        }
+        text += table->cell(row, col);
+    }
+    return text;
+}
+
+#ifdef _WIN32
+// CopyUtf8ToWin32Clipboard writes UTF-8 table text into the real Windows
+// clipboard as CF_UNICODETEXT. Inputs are a UTF-8 byte pointer and byte length;
+// processing converts to UTF-16, transfers a GMEM_MOVEABLE block to the OS, and
+// returns true only when the system clipboard has accepted the new value.
+bool CopyUtf8ToWin32Clipboard(const char* text, int length) {
+    const char* safe_text = text ? text : "";
+    const int safe_length = std::max(0, length);
+
+    std::vector<wchar_t> wide_text;
+    if (safe_length == 0) {
+        wide_text.push_back(L'\0');
+    }
+    else {
+        int wide_length = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, safe_text, safe_length, nullptr, 0);
+        if (wide_length <= 0) {
+            // Some callers may still feed legacy ANSI text. Falling back to the
+            // active code page is safer than silently leaving the clipboard stale.
+            wide_length = ::MultiByteToWideChar(CP_ACP, 0, safe_text, safe_length, nullptr, 0);
+            if (wide_length <= 0) {
+                return false;
+            }
+            wide_text.resize(static_cast<std::size_t>(wide_length) + 1, L'\0');
+            if (::MultiByteToWideChar(CP_ACP, 0, safe_text, safe_length, wide_text.data(), wide_length) <= 0) {
+                return false;
+            }
+        }
+        else {
+            wide_text.resize(static_cast<std::size_t>(wide_length) + 1, L'\0');
+            if (::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, safe_text, safe_length, wide_text.data(), wide_length) <= 0) {
+                return false;
+            }
+        }
+    }
+
+    const SIZE_T byte_count = wide_text.size() * sizeof(wchar_t);
+    HGLOBAL clipboard_memory = ::GlobalAlloc(GMEM_MOVEABLE, byte_count);
+    if (!clipboard_memory) {
+        return false;
+    }
+
+    void* locked_memory = ::GlobalLock(clipboard_memory);
+    if (!locked_memory) {
+        ::GlobalFree(clipboard_memory);
+        return false;
+    }
+    std::memcpy(locked_memory, wide_text.data(), byte_count);
+    ::GlobalUnlock(clipboard_memory);
+
+    if (!::OpenClipboard(nullptr)) {
+        ::GlobalFree(clipboard_memory);
+        return false;
+    }
+
+    bool copied = false;
+    if (::EmptyClipboard() && ::SetClipboardData(CF_UNICODETEXT, clipboard_memory)) {
+        // SetClipboardData takes ownership on success; do not free the handle.
+        clipboard_memory = nullptr;
+        copied = true;
+    }
+    ::CloseClipboard();
+    if (clipboard_memory) {
+        ::GlobalFree(clipboard_memory);
+    }
+    return copied;
+}
+#endif
+
+// CopyTextToClipboard updates both the framework/FLTK copy path and, on
+// Windows, the real OS clipboard. Inputs are UTF-8 text and byte length; there
+// is no visible side effect beyond clipboard contents, and the return value
+// reports whether the platform clipboard write succeeded or the FLTK fallback
+// was at least invoked.
+bool CopyTextToClipboard(const char* text, int length) {
+    const char* safe_text = text ? text : "";
+    const int safe_length = std::max(0, length);
+#ifdef _WIN32
+    if (CopyUtf8ToWin32Clipboard(safe_text, safe_length)) {
+        Fl::copy(safe_text, safe_length, 1);
+        return true;
+    }
+#endif
+    Fl::copy(safe_text, safe_length, 1);
+    return true;
+}
 }
 
 KTable::ContextMenuBinding::ContextMenuBinding()
@@ -108,7 +237,8 @@ KTable::KTable(int x, int y, int w, int h, const char* label)
       row_height_(24),
       col_width_(120),
       context_menu_x_(0),
-      context_menu_y_(0) {
+      context_menu_y_(0),
+      builtin_copy_context_menu_enabled_(true) {
     cols(0);
     rows(0);
     col_header(1);
@@ -201,6 +331,10 @@ int KTable::handle(int event) {
             redraw();
             return 1;
         }
+        if ((context == CONTEXT_CELL || context == CONTEXT_ROW_HEADER) && show_builtin_copy_context_menu(row, context == CONTEXT_CELL ? col : -1)) {
+            redraw();
+            return 1;
+        }
     }
     return Fl_Table::handle(event);
 }
@@ -280,6 +414,33 @@ void KTable::set_cell_context_menu_callback(int row, int col, ContextMenuCallbac
     cell_context_menu_callbacks_[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)].user_data = user_data;
 }
 
+void KTable::set_builtin_copy_context_menu_enabled(bool enabled) {
+    builtin_copy_context_menu_enabled_ = enabled;
+}
+
+bool KTable::builtin_copy_context_menu_enabled() const {
+    return builtin_copy_context_menu_enabled_;
+}
+
+bool KTable::copy_cell_to_clipboard(int row, int col) const {
+    if (row < 0 || row >= ConstTableRows(this) || col < 0 || col >= ConstTableCols(this)) {
+        return false;
+    }
+
+    const char* value = cell(row, col);
+    const int length = value ? static_cast<int>(std::strlen(value)) : 0;
+    return CopyTextToClipboard(value ? value : "", length);
+}
+
+bool KTable::copy_row_to_clipboard(int row) const {
+    const std::string text = BuildTabSeparatedRow(this, row);
+    if (row < 0 || row >= ConstTableRows(this)) {
+        return false;
+    }
+
+    return CopyTextToClipboard(text.c_str(), static_cast<int>(text.size()));
+}
+
 void KTable::context_menu_position(int& x_out, int& y_out) const {
     x_out = context_menu_x_;
     y_out = context_menu_y_;
@@ -325,4 +486,32 @@ bool KTable::trigger_context_menu_callback(int row, int col) {
         return true;
     }
     return false;
+}
+
+bool KTable::show_builtin_copy_context_menu(int row, int col) {
+    if (!builtin_copy_context_menu_enabled_ || row < 0 || row >= rows()) {
+        return false;
+    }
+
+    // Cells expose both copy actions. Row headers expose only row copy because
+    // there is no focused cell under the pointer.
+    if (col >= 0 && col < cols()) {
+        const int picked = KShowPopupMenu(context_menu_x_, context_menu_y_, { "复制单元格", "复制本行" });
+        if (picked == 0) {
+            copy_cell_to_clipboard(row, col);
+            return true;
+        }
+        if (picked == 1) {
+            copy_row_to_clipboard(row);
+            return true;
+        }
+        return true;
+    }
+
+    const int picked = KShowPopupMenu(context_menu_x_, context_menu_y_, { "复制本行" });
+    if (picked == 0) {
+        copy_row_to_clipboard(row);
+        return true;
+    }
+    return true;
 }

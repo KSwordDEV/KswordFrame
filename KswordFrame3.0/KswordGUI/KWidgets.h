@@ -475,6 +475,22 @@ public:
     // Registers a cell-level context callback; returns no value.
     void set_cell_context_menu_callback(int row, int col, ContextMenuCallback callback, void* user_data = nullptr);
 
+    // Enables or disables the built-in context menu with "copy cell" and
+    // "copy row" actions. Input is the desired state; no value is returned.
+    void set_builtin_copy_context_menu_enabled(bool enabled);
+
+    // Returns whether the built-in copy menu is active for cells without a
+    // caller-provided context callback.
+    bool builtin_copy_context_menu_enabled() const;
+
+    // Copies one cell's text to the system clipboard. Inputs are logical row
+    // and column indexes; return value is true only when a valid cell existed.
+    bool copy_cell_to_clipboard(int row, int col) const;
+
+    // Copies one full row as tab-separated text to the system clipboard. Input
+    // is the logical row index; return value is true only when the row existed.
+    bool copy_row_to_clipboard(int row) const;
+
     // Writes the last context-menu root-screen position into x/y; returns no value.
     void context_menu_position(int& x, int& y) const;
 
@@ -485,6 +501,9 @@ private:
     // Invokes matching callbacks and returns true when one ran.
     bool trigger_context_menu_callback(int row, int col);
 
+    // Shows the built-in copy menu and returns true when it handled the event.
+    bool show_builtin_copy_context_menu(int row, int col);
+
 private:
     std::vector<std::string> col_labels_;
     std::vector<std::vector<std::string>> cells_;
@@ -494,6 +513,7 @@ private:
     int col_width_;
     int context_menu_x_;
     int context_menu_y_;
+    bool builtin_copy_context_menu_enabled_;
 };
 
 // KChoice is a themed dropdown selector.

@@ -10,6 +10,30 @@
 
 namespace {
 constexpr int kWidgetFontSize = 12;
+constexpr int kLabeledFieldGap = 6;
+constexpr int kMinimumLabeledFieldWidth = 24;
+
+// MeasureLeadingLabelReserve returns the horizontal space that K input-like
+// widgets need to keep their FLTK left-side label inside the caller-supplied
+// rectangle. FLTK draws labels outside the effective control box, so the K
+// wrappers reserve that space before constructing the native field.
+int MeasureLeadingLabelReserve(const char* label, int total_width) {
+    if (!label || label[0] == '\0' || total_width <= kMinimumLabeledFieldWidth) {
+        return 0;
+    }
+
+    fl_font(FL_HELVETICA, kWidgetFontSize);
+    const int measured = static_cast<int>(std::ceil(fl_width(label))) + kLabeledFieldGap;
+    return std::max(0, std::min(measured, total_width - kMinimumLabeledFieldWidth));
+}
+
+int LabeledFieldX(int x, int w, const char* label) {
+    return x + MeasureLeadingLabelReserve(label, w);
+}
+
+int LabeledFieldW(int w, const char* label) {
+    return std::max(1, w - MeasureLeadingLabelReserve(label, w));
+}
 
 // ApplyWidgetTextStyle gives every K widget consistent label typography.
 void ApplyWidgetTextStyle(Fl_Widget* widget) {
@@ -192,7 +216,7 @@ KButtonType KButton::buttonType() const {
 }
 
 KInput::KInput(int x, int y, int w, int h, const char* label)
-    : Fl_Input(x, y, w, h, label) {
+    : Fl_Input(LabeledFieldX(x, w, label), y, LabeledFieldW(w, label), h, label) {
     ApplyInputStyle(this);
 }
 
@@ -540,7 +564,7 @@ KSlider::KSlider(int x, int y, int w, int h)
 }
 
 KTextBox::KTextBox(int x, int y, int w, int h, const char* label)
-    : Fl_Multiline_Input(x, y, w, h, label) {
+    : Fl_Multiline_Input(LabeledFieldX(x, w, label), y, LabeledFieldW(w, label), h, label) {
     ApplyInputStyle(this);
 }
 
@@ -937,13 +961,17 @@ KTabs::KTabs(int x, int y, int w, int h, const char* label)
 
 void KTabs::draw_tab(int x1, int x2, int W, int H, Fl_Widget* child, int flags, int selected) {
     (void)flags;
+    (void)selected;
     if (!child || x2 <= x1) {
         return;
     }
     const KTheme& theme = KThemeManager::instance().theme();
     const int tab_w = x2 - x1;
     const int tab_y = y();
-    const bool is_selected = selected != 0 || child == value();
+    // FLTK's selected argument is not a reliable boolean for every tab in all
+    // overflow/layout modes. The active child returned by value() is the stable
+    // single source of truth, so only that page receives selected colors.
+    const bool is_selected = child == value();
     const Fl_Color bg = is_selected ? theme.primary : theme.panelBg;
     const Fl_Color fg = is_selected ? FL_WHITE : theme.text;
     fl_push_clip(x1, tab_y, tab_w, H);
@@ -975,7 +1003,7 @@ void KTabs::draw() {
 }
 
 KChoice::KChoice(int x, int y, int w, int h, const char* label)
-    : Fl_Choice(x, y, w, h, label) {
+    : Fl_Choice(LabeledFieldX(x, w, label), y, LabeledFieldW(w, label), h, label) {
     box(KThemeInputBoxtype());
     textfont(FL_HELVETICA);
     textsize(kWidgetFontSize);
@@ -983,7 +1011,7 @@ KChoice::KChoice(int x, int y, int w, int h, const char* label)
 }
 
 KOutput::KOutput(int x, int y, int w, int h, const char* label)
-    : Fl_Output(x, y, w, h, label) {
+    : Fl_Output(LabeledFieldX(x, w, label), y, LabeledFieldW(w, label), h, label) {
     ApplyInputStyle(this);
 }
 

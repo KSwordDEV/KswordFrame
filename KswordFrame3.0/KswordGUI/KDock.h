@@ -273,7 +273,7 @@ private:
     KDockWidget* tab_drag_widget_;
 };
 
-// KDockManager arranges persistent main targets plus dynamic split areas.
+// KDockManager arranges dock leaves through one root split-tree and tabbed panes.
 class KDockManager : public Fl_Group {
 public:
     // Creates all five dock areas and lays them out inside the given rectangle.
@@ -355,7 +355,7 @@ private:
     // Returns true when the area currently appears as a leaf in the split tree.
     bool areaIsInLayout(KDockArea* dockArea) const;
 
-    // Removes empty non-center areas from the split tree and deletes dynamic ones.
+    // Collapses empty split-tree leaves and hides their areas without deleting widgets.
     void cleanupEmptyAreas();
 
     // Recursively deletes split-tree nodes without deleting FLTK dock areas.

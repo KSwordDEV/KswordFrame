@@ -25,6 +25,14 @@ struct PopupMenuState {
     Fl_Window* window = nullptr;
 };
 
+// PopupMenuItemBinding keeps the clicked item's stable index separate from
+// Fl_Widget::user_data(). FLTK stores callback data in the same user_data slot,
+// so using user_data for both the index and callback state overwrites the index.
+struct PopupMenuItemBinding {
+    PopupMenuState* state = nullptr;
+    int index = -1;
+};
+
 // PopupMenuWindow closes when the user clicks outside its bounds.
 class PopupMenuWindow : public Fl_Double_Window {
 public:
@@ -49,11 +57,13 @@ public:
 
 // PopupMenuItemCallback stores the clicked item index and closes the popup.
 void PopupMenuItemCallback(Fl_Widget* widget, void* data) {
-    PopupMenuState* state = static_cast<PopupMenuState*>(data);
-    if (!state || !state->window) {
+    (void)widget;
+    PopupMenuItemBinding* binding = static_cast<PopupMenuItemBinding*>(data);
+    PopupMenuState* state = binding ? binding->state : nullptr;
+    if (!binding || !state || !state->window) {
         return;
     }
-    state->selected = static_cast<int>(reinterpret_cast<intptr_t>(widget->user_data()));
+    state->selected = binding->index;
     state->window->hide();
 }
 }
@@ -460,13 +470,15 @@ int KShowPopupMenu(int x, int y, const std::vector<std::string>& items) {
     menu_window.set_modal();
     PopupMenuState state;
     state.window = &menu_window;
+    std::vector<PopupMenuItemBinding> bindings(items.size());
 
     menu_window.begin();
     for (std::size_t i = 0; i < items.size(); ++i) {
         KButton* button = new KButton(0, static_cast<int>(i) * item_height, menu_width, item_height, items[i].c_str(), KBUTTON_LIGHT);
         button->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-        button->user_data(reinterpret_cast<void*>(static_cast<intptr_t>(i)));
-        button->callback(PopupMenuItemCallback, &state);
+        bindings[i].state = &state;
+        bindings[i].index = static_cast<int>(i);
+        button->callback(PopupMenuItemCallback, &bindings[i]);
     }
     menu_window.end();
 

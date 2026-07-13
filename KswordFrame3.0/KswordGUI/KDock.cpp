@@ -295,6 +295,133 @@ void DrawDropGuide(int x, int y, const char* label, bool active) {
     fl_font(FL_HELVETICA_BOLD, 12);
     fl_draw(label, x, y, kDropGuideSize, kDropGuideSize, FL_ALIGN_CENTER);
 }
+
+// KDockGuideRect is a tiny rectangle helper used by the docking guide hit tests.
+// Inputs and outputs stay in the caller's coordinate system, so the same helper
+// works for screen-space hit testing and FLTK draw-space painting.
+struct KDockGuideRect {
+    int x;
+    int y;
+    int w;
+    int h;
+};
+
+// ContainsGuidePoint checks whether a point lies inside one guide button. Inputs
+// must use the same coordinate space; the output is true for an inclusive-left,
+// exclusive-right rectangle hit.
+bool ContainsGuidePoint(const KDockGuideRect& rect, int px, int py) {
+    return px >= rect.x && px < rect.x + rect.w && py >= rect.y && py < rect.y + rect.h;
+}
+
+// RootGuideRect returns one of the four main-window edge guide buttons. Inputs
+// describe the manager box; output is the button rectangle for hit/draw logic.
+KDockGuideRect RootGuideRect(int box_x, int box_y, int box_w, int box_h, KDockDropSide side) {
+    const int safe_w = std::max(kDropGuideSize, box_w);
+    const int safe_h = std::max(kDropGuideSize, box_h);
+    const int center_x = box_x + safe_w / 2 - kDropGuideSize / 2;
+    const int center_y = box_y + safe_h / 2 - kDropGuideSize / 2;
+    switch (side) {
+    case KDockDropSide::Left:
+        return { box_x + kDropGuideInset, center_y, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Right:
+        return { box_x + safe_w - kDropGuideInset - kDropGuideSize, center_y, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Top:
+        return { center_x, box_y + kDropGuideInset, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Bottom:
+        return { center_x, box_y + safe_h - kDropGuideInset - kDropGuideSize, kDropGuideSize, kDropGuideSize };
+    default:
+        return { 0, 0, 0, 0 };
+    }
+}
+
+// PaneGuideRect returns the clustered guide buttons for a single leaf pane. The
+// center button means tabify; side buttons split that pane in the chosen direction.
+KDockGuideRect PaneGuideRect(int box_x, int box_y, int box_w, int box_h, KDockDropSide side) {
+    const int safe_w = std::max(kDropGuideSize, box_w);
+    const int safe_h = std::max(kDropGuideSize, box_h);
+    const int gap = 6;
+    const int center_x = box_x + safe_w / 2 - kDropGuideSize / 2;
+    const int center_y = box_y + safe_h / 2 - kDropGuideSize / 2;
+    switch (side) {
+    case KDockDropSide::Center:
+        return { center_x, center_y, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Left:
+        return { center_x - kDropGuideSize - gap, center_y, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Right:
+        return { center_x + kDropGuideSize + gap, center_y, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Top:
+        return { center_x, center_y - kDropGuideSize - gap, kDropGuideSize, kDropGuideSize };
+    case KDockDropSide::Bottom:
+        return { center_x, center_y + kDropGuideSize + gap, kDropGuideSize, kDropGuideSize };
+    default:
+        return { 0, 0, 0, 0 };
+    }
+}
+
+// GuideSideAtRootSet returns the explicit root guide under a point, or None.
+// Unlike the old nearest-edge heuristic, this only docks when the user is over
+// a visible guide button.
+KDockDropSide GuideSideAtRootSet(int px, int py, int box_x, int box_y, int box_w, int box_h) {
+    const KDockDropSide sides[] = {
+        KDockDropSide::Left,
+        KDockDropSide::Right,
+        KDockDropSide::Top,
+        KDockDropSide::Bottom
+    };
+    for (KDockDropSide side : sides) {
+        if (ContainsGuidePoint(RootGuideRect(box_x, box_y, box_w, box_h, side), px, py)) {
+            return side;
+        }
+    }
+    return KDockDropSide::None;
+}
+
+// GuideSideAtPaneSet returns the explicit pane guide under a point, or None.
+// The center guide is checked first so a tabify drop cannot be stolen by a
+// neighboring split guide if a very small pane makes the cluster tight.
+KDockDropSide GuideSideAtPaneSet(int px, int py, int box_x, int box_y, int box_w, int box_h) {
+    const KDockDropSide sides[] = {
+        KDockDropSide::Center,
+        KDockDropSide::Left,
+        KDockDropSide::Right,
+        KDockDropSide::Top,
+        KDockDropSide::Bottom
+    };
+    for (KDockDropSide side : sides) {
+        if (ContainsGuidePoint(PaneGuideRect(box_x, box_y, box_w, box_h, side), px, py)) {
+            return side;
+        }
+    }
+    return KDockDropSide::None;
+}
+
+// DrawRootGuideSet paints only the four root-edge docking buttons. Inputs are a
+// manager rectangle and an active side; there is no return value.
+void DrawRootGuideSet(int box_x, int box_y, int box_w, int box_h, KDockDropSide active_side) {
+    KDockGuideRect left = RootGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Left);
+    KDockGuideRect right = RootGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Right);
+    KDockGuideRect top = RootGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Top);
+    KDockGuideRect bottom = RootGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Bottom);
+    DrawDropGuide(left.x, left.y, "L", active_side == KDockDropSide::Left);
+    DrawDropGuide(right.x, right.y, "R", active_side == KDockDropSide::Right);
+    DrawDropGuide(top.x, top.y, "T", active_side == KDockDropSide::Top);
+    DrawDropGuide(bottom.x, bottom.y, "B", active_side == KDockDropSide::Bottom);
+}
+
+// DrawPaneGuideSet paints the five clustered pane buttons. Inputs are a pane
+// rectangle and active side; the function returns no value.
+void DrawPaneGuideSet(int box_x, int box_y, int box_w, int box_h, KDockDropSide active_side) {
+    KDockGuideRect center = PaneGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Center);
+    KDockGuideRect left = PaneGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Left);
+    KDockGuideRect right = PaneGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Right);
+    KDockGuideRect top = PaneGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Top);
+    KDockGuideRect bottom = PaneGuideRect(box_x, box_y, box_w, box_h, KDockDropSide::Bottom);
+    DrawDropGuide(center.x, center.y, "C", active_side == KDockDropSide::Center);
+    DrawDropGuide(left.x, left.y, "L", active_side == KDockDropSide::Left);
+    DrawDropGuide(right.x, right.y, "R", active_side == KDockDropSide::Right);
+    DrawDropGuide(top.x, top.y, "T", active_side == KDockDropSide::Top);
+    DrawDropGuide(bottom.x, bottom.y, "B", active_side == KDockDropSide::Bottom);
+}
 // Draws the five target markers around either the manager or a hovered dock widget.
 void DrawDropGuideSet(int box_x, int box_y, int box_w, int box_h, KDockDropSide active_side) {
     int safe_w = std::max(kDropGuideSize, box_w);
@@ -564,48 +691,56 @@ void KDockWidget::draw() {
         return;
     }
 
-    // Draw the panel body first so hidden content never leaks through the title bar.
+    const int title_h = isFloating() ? kTitleHeight : 0;
+
+    // Draw the panel body first so hidden content never leaks through stale
+    // chrome. Docked widgets rely on KDockArea's tab strip for their title, so
+    // only floating widgets draw this internal title bar.
     fl_color(kColorPanel());
     fl_rectf(x(), y(), w(), h());
     fl_color(kColorBorder());
     fl_rect(x(), y(), w(), h());
-    // Title bar carries drag semantics and uses active-tab color to show focus.
-    bool active = !area_ || area_->activeDockWidget() == this || isFloating();
-    Fl_Color title_fill = active ? fl_color_average(kColorPrimary(), kColorWindow(), 0.22f) : kColorWindow();
-    fl_color(title_fill);
-    fl_rectf(x() + 1, y() + 1, std::max(0, w() - 2), kTitleHeight - 1);
-    fl_color(active ? kColorPrimary() : kColorBorder());
-    fl_rectf(x() + 1, y() + 1, 3, kTitleHeight - 1);
-    fl_color(kColorBorder());
-    fl_line(x(), y() + kTitleHeight, x() + w() - 1, y() + kTitleHeight);
-    // Icon support is intentionally string-backed until resources are wired in.
-    int title_left = x() + 9;
-    if (!icon_name_.empty()) {
-        fl_color(active ? kColorPrimary() : kColorBorder());
-        fl_rectf(title_left, y() + 5, 14, 14);
-        fl_color(active ? FL_WHITE : kColorMuted());
-        fl_font(FL_HELVETICA_BOLD, 9);
-        fl_draw(icon_name_.substr(0, 1).c_str(), title_left, y() + 5, 14, 14, FL_ALIGN_CENTER);
-        title_left += 19;
+
+    if (title_h > 0) {
+        // Floating title bar carries drag semantics and close/float/pin buttons.
+        bool active = true;
+        Fl_Color title_fill = fl_color_average(kColorPrimary(), kColorWindow(), 0.22f);
+        fl_color(title_fill);
+        fl_rectf(x() + 1, y() + 1, std::max(0, w() - 2), title_h - 1);
+        fl_color(kColorPrimary());
+        fl_rectf(x() + 1, y() + 1, 3, title_h - 1);
+        fl_color(kColorBorder());
+        fl_line(x(), y() + title_h, x() + w() - 1, y() + title_h);
+
+        int title_left = x() + 9;
+        if (!icon_name_.empty()) {
+            fl_color(active ? kColorPrimary() : kColorBorder());
+            fl_rectf(title_left, y() + 5, 14, 14);
+            fl_color(active ? FL_WHITE : kColorMuted());
+            fl_font(FL_HELVETICA_BOLD, 9);
+            fl_draw(icon_name_.substr(0, 1).c_str(), title_left, y() + 5, 14, 14, FL_ALIGN_CENTER);
+            title_left += 19;
+        }
+
+        int buttons_w = kButtonSize * kTitleButtonCount + kButtonGap * (kTitleButtonCount + 1);
+        int text_right = x() + w() - buttons_w;
+        int text_w = std::max(0, text_right - title_left);
+        fl_color(kColorText());
+        fl_font(FL_HELVETICA_BOLD, 12);
+        fl_draw(title_.c_str(), title_left, y(), text_w, title_h, FL_ALIGN_LEFT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+        DrawTitleButton(x() + w() - kButtonSize * 3 - kButtonGap * 3, y() + 4, pinned_ ? "P" : "p", kColorWindow());
+        DrawTitleButton(x() + w() - kButtonSize * 2 - kButtonGap * 2, y() + 4, "^", kColorWindow());
+        DrawTitleButton(x() + w() - kButtonSize - kButtonGap, y() + 4, "x", kColorWindow());
     }
-    // Keep title text clipped away from pin, float, and close buttons.
-    int buttons_w = kButtonSize * kTitleButtonCount + kButtonGap * (kTitleButtonCount + 1);
-    int text_right = x() + w() - buttons_w;
-    int text_w = std::max(0, text_right - title_left);
-    fl_color(kColorText());
-    fl_font(FL_HELVETICA_BOLD, 12);
-    fl_draw(title_.c_str(), title_left, y(), text_w, kTitleHeight, FL_ALIGN_LEFT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
-    // Buttons are drawn with ASCII glyphs for portability across configured fonts.
-    DrawTitleButton(x() + w() - kButtonSize * 3 - kButtonGap * 3, y() + 4, pinned_ ? "P" : "p", kColorWindow());
-    DrawTitleButton(x() + w() - kButtonSize * 2 - kButtonGap * 2, y() + 4, "^", kColorWindow());
-    DrawTitleButton(x() + w() - kButtonSize - kButtonGap, y() + 4, "x", kColorWindow());
+
     // Draw only the active content child; KDockArea controls show/hide before redraw.
     draw_children();
 }
 int KDockWidget::handle(int event) {
     int local_x = Fl::event_x() - x();
     int local_y = Fl::event_y() - y();
-    if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
+    const bool title_bar_enabled = isFloating();
+    if (title_bar_enabled && event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
         if (inCloseButton(local_x, local_y)) {
             closeDock();
             return 1;
@@ -745,11 +880,19 @@ void KDockWidget::closeDock() {
         area_->removeDockWidget(this);
     }
     if (floating_window_) {
-        floating_window_->hide();
-        floating_window_->remove(this);
         Fl_Window* host = floating_window_;
         floating_window_ = nullptr;
-        delete host;
+        if (KDockFloatingWindow* floating_host = dynamic_cast<KDockFloatingWindow*>(host)) {
+            floating_host->setDockWidget(nullptr);
+        }
+        host->hide();
+        if (parent() == host) {
+            host->remove(this);
+        }
+        // closeDock() may run from a title-button FL_PUSH handler inside the
+        // floating host. Defer host destruction so FLTK never resumes an event
+        // dispatch on a window that was deleted by its child handler.
+        Fl::delete_widget(host);
     }
     if (parent()) {
         parent()->remove(this);
@@ -777,11 +920,13 @@ void KDockWidget::layoutContent() {
         return;
     }
     ScopedLayoutFlag guard(layouting_content_);
-    // Content uses the full area below the native title bar.
+    // Docked widgets have no internal title bar because KDockArea already draws
+    // the tab strip. Floating widgets keep a title bar for drag/close controls.
+    const int title_h = isFloating() ? kTitleHeight : 0;
     int client_x = x() + kMargin;
-    int client_y = y() + kTitleHeight + kMargin;
+    int client_y = y() + title_h + kMargin;
     int client_w = std::max(kMinClientSize, w() - kMargin * 2);
-    int client_h = std::max(kMinClientSize, h() - kTitleHeight - kMargin * 2);
+    int client_h = std::max(kMinClientSize, h() - title_h - kMargin * 2);
     // Only issue a real resize when geometry changed. This avoids needless
     // virtual resize callbacks from child Fl_Group widgets during tab changes.
     const bool geometry_changed = content_->x() != client_x || content_->y() != client_y ||
@@ -890,9 +1035,12 @@ void KDockWidget::createFloatingWindowAt(int root_x, int root_y, int width, int 
     show();
     floating_window_->show();
     floating_window_->take_focus();
-    // The manager must hide now-empty side areas as soon as a dock leaves them.
+    // Do not delete empty dynamic areas here. This method is often called from
+    // KDockArea::handle(FL_DRAG); deleting that area while its event handler is
+    // still on the stack is a plausible cause of intermittent access violations.
+    // The manager performs safe cleanup on drop/close after the drag leaves the
+    // source area's event stack.
     if (active_manager) {
-        active_manager->cleanupEmptyAreas();
         active_manager->layoutAreas();
         active_manager->redraw();
     }
@@ -1406,6 +1554,13 @@ void KDockManager::dockWidgetFromDrag(KDockWidget* widget, int root_x, int root_
         clearDockDrag();
         return;
     }
+
+    // Structural docking can delete empty dynamic source areas. Clear transient
+    // drag pointers before that cleanup so no overlay state keeps stale area or
+    // dock pointers alive after the tree is rewritten.
+    active_drop_target_ = KDockDropTarget();
+    dragging_widget_ = nullptr;
+
     KDockArea* target_area = nullptr;
     if (target.scope == KDockDropScope::DockWidget && target.area) {
         // Center merges as a tab in the hovered area; sides create a real split.
@@ -1670,54 +1825,91 @@ bool KDockManager::areaIsInLayout(KDockArea* dockArea) const {
     return LayoutContainsArea(root_node_, dockArea);
 }
 void KDockManager::cleanupEmptyAreas() {
-    bool changed = true;
-    while (changed) {
-        changed = false;
-        std::vector<KDockArea*> areas = all_areas_;
-        for (KDockArea* dock_area : areas) {
-            if (!dock_area || dock_area == center_ || dock_area->dockCount() > 0 || !areaIsInLayout(dock_area)) {
-                continue;
+    // Cleanup can be requested by programmatic moves, close operations, or the
+    // end of a drag. The rewrite deliberately collapses only split-tree nodes
+    // here and never destroys a KDockArea widget while FLTK may still be
+    // unwinding an input/draw stack for that area. Dynamic area widgets stay in
+    // all_areas_ as hidden reusable shells until restore/destruction.
+    if (dragging_widget_) {
+        return;
+    }
+
+    auto subtree_empty = [](KDockLayoutNode* node) -> bool {
+        std::function<bool(KDockLayoutNode*)> visit = [&](KDockLayoutNode* current) -> bool {
+            if (!current) {
+                return true;
             }
-            KDockLayoutNode* leaf = FindLeafForArea(root_node_, dock_area);
-            if (!leaf) {
-                continue;
+            if (current->is_leaf) {
+                return !current->area || current->area->dockCount() <= 0;
             }
-            KDockLayoutNode* parent = leaf->parent;
-            if (!parent) {
-                delete leaf;
-                root_node_ = new KDockLayoutNode(center_);
-            }
-            else {
-                KDockLayoutNode* sibling = (parent->first == leaf) ? parent->second : parent->first;
-                KDockLayoutNode* grand = parent->parent;
-                if (sibling) {
-                    sibling->parent = grand;
-                }
-                if (!grand) {
-                    root_node_ = sibling;
-                }
-                else if (grand->first == parent) {
-                    grand->first = sibling;
-                }
-                else {
-                    grand->second = sibling;
-                }
-                parent->first = nullptr;
-                parent->second = nullptr;
-                delete leaf;
-                delete parent;
-            }
+            return visit(current->first) && visit(current->second);
+        };
+        return visit(node);
+    };
+
+    std::function<bool(KDockLayoutNode*&, KDockLayoutNode*)> collapse =
+        [&](KDockLayoutNode*& node, KDockLayoutNode* parent) -> bool {
+        if (!node) {
+            return false;
+        }
+        node->parent = parent;
+        if (node->is_leaf) {
+            return false;
+        }
+
+        bool changed = collapse(node->first, node) || collapse(node->second, node);
+        const bool first_empty = subtree_empty(node->first);
+        const bool second_empty = subtree_empty(node->second);
+        if (!first_empty && !second_empty) {
+            return changed;
+        }
+
+        KDockLayoutNode* old_node = node;
+        KDockLayoutNode* keep = nullptr;
+        KDockLayoutNode* discard = nullptr;
+        if (first_empty && !second_empty) {
+            keep = old_node->second;
+            discard = old_node->first;
+        }
+        else if (!first_empty && second_empty) {
+            keep = old_node->first;
+            discard = old_node->second;
+        }
+        else {
+            discard = old_node;
+        }
+
+        if (discard == old_node) {
+            deleteLayoutTree(old_node);
+            node = nullptr;
+            return true;
+        }
+
+        if (keep) {
+            keep->parent = parent;
+        }
+        old_node->first = nullptr;
+        old_node->second = nullptr;
+        node = keep;
+        deleteLayoutTree(discard);
+        delete old_node;
+        return true;
+    };
+
+    collapse(root_node_, nullptr);
+    if (!root_node_ || subtree_empty(root_node_)) {
+        deleteLayoutTree(root_node_);
+        root_node_ = new KDockLayoutNode(center_);
+    }
+    root_node_->parent = nullptr;
+
+    for (KDockArea* dock_area : all_areas_) {
+        if (!dock_area) {
+            continue;
+        }
+        if (!areaIsInLayout(dock_area) || dock_area->dockCount() <= 0) {
             dock_area->hide();
             dock_area->resize(0, 0, 1, 1);
-            if (!dock_area->isDefaultArea()) {
-                if (dock_area->parent() == this) {
-                    remove(dock_area);
-                }
-                all_areas_.erase(std::remove(all_areas_.begin(), all_areas_.end(), dock_area), all_areas_.end());
-                delete dock_area;
-            }
-            changed = true;
-            break;
         }
     }
 }
@@ -2021,36 +2213,45 @@ KDockDropTarget KDockManager::dropTargetForRootPoint(KDockWidget* widget, int ro
         root_y < manager_root_y || root_y >= manager_root_y + manager_h) {
         return target;
     }
+
+    const KDockDropSide root_side = GuideSideAtRootSet(root_x, root_y, manager_root_x, manager_root_y, manager_w, manager_h);
+    if (root_side != KDockDropSide::None) {
+        target.valid = true;
+        target.scope = KDockDropScope::MainWindow;
+        target.side = root_side;
+        target.position = SideToPosition(root_side);
+        target.area = area(target.position);
+        return target;
+    }
+
+    // Find the leaf area under the pointer. The area is retained on the target
+    // even when the pointer is not over a guide button so drawDropOverlay() can
+    // still paint the pane-local guide cluster without implying a valid drop.
     for (KDockArea* dock_area : all_areas_) {
         if (!dock_area || !dock_area->visible() || dock_area->dockCount() <= 0) {
             continue;
         }
         KDockWidget* dock = dock_area->activeDockWidget();
-        if (!dock || dock == widget || !dock->visible() || dock->isFloating()) {
+        if (!dock || dock == widget || dock->isFloating()) {
             continue;
         }
-        int dock_root_x = 0;
-        int dock_root_y = 0;
-        int dock_w = 0;
-        int dock_h = 0;
-        WidgetRootBox(dock, dock_root_x, dock_root_y, dock_w, dock_h);
-        if (root_x < dock_root_x || root_x >= dock_root_x + dock_w ||
-            root_y < dock_root_y || root_y >= dock_root_y + dock_h) {
+        int area_root_x = 0;
+        int area_root_y = 0;
+        int area_w = 0;
+        int area_h = 0;
+        WidgetRootBox(dock_area, area_root_x, area_root_y, area_w, area_h);
+        if (root_x < area_root_x || root_x >= area_root_x + area_w ||
+            root_y < area_root_y || root_y >= area_root_y + area_h) {
             continue;
         }
-        target.valid = true;
         target.scope = KDockDropScope::DockWidget;
-        target.side = SideForPointInBox(root_x - dock_root_x, root_y - dock_root_y, dock_w, dock_h);
         target.area = dock_area;
         target.dock = dock;
         target.position = dock_area->position();
+        target.side = GuideSideAtPaneSet(root_x, root_y, area_root_x, area_root_y, area_w, area_h);
+        target.valid = target.side != KDockDropSide::None;
         return target;
     }
-    target.valid = true;
-    target.scope = KDockDropScope::MainWindow;
-    target.side = SideForPointInBox(root_x - manager_root_x, root_y - manager_root_y, manager_w, manager_h);
-    target.position = SideToPosition(target.side);
-    target.area = area(target.position);
     return target;
 }
 KDockDropTarget KDockManager::dropTargetForFloatingWidget(KDockWidget* widget, int root_x, int root_y) const {
@@ -2060,7 +2261,7 @@ KDockDropTarget KDockManager::dropTargetForFloatingWidget(KDockWidget* widget, i
     // dock surface but the mouse is over the floating title bar or outside the
     // small manager rectangle. The return value is the best available target.
     KDockDropTarget target = dropTargetForRootPoint(widget, root_x, root_y);
-    if (target.valid || !widget || !widget->isFloating()) {
+    if (target.valid || target.scope != KDockDropScope::None || target.area || !widget || !widget->isFloating()) {
         return target;
     }
     int center_x = 0;
@@ -2077,37 +2278,34 @@ KDockAreaPosition KDockManager::positionForDropTarget(const KDockDropTarget& tar
     return SideToPosition(target.side);
 }
 void KDockManager::drawDropOverlay() {
-    if (!active_drop_target_.valid) {
+    if (!dragging_widget_ && !active_drop_target_.valid) {
         return;
     }
-    // Main-window guides remain visible for context; dock-local drops also draw
-    // a second guide set over the hovered dock to clarify split/tab scope.
-    KDockDropSide main_side = active_drop_target_.scope == KDockDropScope::MainWindow
+    // Main-window guides remain visible for context. Pane-local guides are drawn
+    // only over the hovered leaf so the user explicitly chooses tabify/split
+    // instead of triggering a nearest-edge heuristic.
+    const KDockDropSide main_side = active_drop_target_.scope == KDockDropScope::MainWindow
         ? active_drop_target_.side
         : KDockDropSide::None;
-    DrawDropGuideSet(x(), y(), w(), h(), main_side);
+    DrawRootGuideSet(x(), y(), w(), h(), main_side);
     if (active_drop_target_.scope == KDockDropScope::MainWindow) {
-        DrawDropPreview(x(), y(), w(), h(), active_drop_target_.side);
+        if (active_drop_target_.valid) {
+            DrawDropPreview(x(), y(), w(), h(), active_drop_target_.side);
+        }
         return;
     }
-    if (active_drop_target_.scope != KDockDropScope::DockWidget || !active_drop_target_.dock) {
+    if (active_drop_target_.scope != KDockDropScope::DockWidget || !active_drop_target_.area) {
         return;
     }
-    int window_root_x = 0;
-    int window_root_y = 0;
-    if (top_window()) {
-        window_root_x = top_window()->x_root();
-        window_root_y = top_window()->y_root();
+    KDockArea* target_area = active_drop_target_.area;
+    if (!target_area->visible()) {
+        return;
     }
-    int dock_root_x = 0;
-    int dock_root_y = 0;
-    int dock_w = 0;
-    int dock_h = 0;
-    WidgetRootBox(active_drop_target_.dock, dock_root_x, dock_root_y, dock_w, dock_h);
-    int dock_x = dock_root_x - window_root_x;
-    int dock_y = dock_root_y - window_root_y;
-    DrawDropPreview(dock_x, dock_y, dock_w, dock_h, active_drop_target_.side);
-    DrawDropGuideSet(dock_x, dock_y, dock_w, dock_h, active_drop_target_.side);
+    const KDockDropSide pane_side = active_drop_target_.valid ? active_drop_target_.side : KDockDropSide::None;
+    if (active_drop_target_.valid) {
+        DrawDropPreview(target_area->x(), target_area->y(), target_area->w(), target_area->h(), active_drop_target_.side);
+    }
+    DrawPaneGuideSet(target_area->x(), target_area->y(), target_area->w(), target_area->h(), pane_side);
 }
 void KDockManager::layoutNode(KDockLayoutNode* node, int node_x, int node_y, int node_w, int node_h) {
     if (!node) {
@@ -2118,7 +2316,10 @@ void KDockManager::layoutNode(KDockLayoutNode* node, int node_x, int node_y, int
         if (!dock_area) {
             return;
         }
-        bool should_show = (dock_area == center_) || dock_area->dockCount() > 0;
+        // Only the final empty root leaf is visible as a neutral placeholder.
+        // Empty leaves inside a split are collapsed by cleanupEmptyAreas(); while
+        // a drag is still active they stay hidden instead of painting blank panes.
+        bool should_show = (node == root_node_) || dock_area->dockCount() > 0;
         if (dock_area->x() != node_x || dock_area->y() != node_y ||
             dock_area->w() != node_w || dock_area->h() != node_h) {
             dock_area->resize(node_x, node_y, std::max(1, node_w), std::max(1, node_h));
