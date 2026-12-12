@@ -1,6 +1,7 @@
 #include "../KswordGUI/KLayout.h"
 #include "../KswordGUI/KDock.h"
 #include "../KswordGUI/KNavigation.h"
+#include "../KswordGUI/KShowcasePages.h"
 #include "Fl_Box.H"
 #include "fl_draw.H"
 
@@ -279,6 +280,35 @@ void TestPainting() {
     fl_end_offscreen();
     fl_delete_offscreen(buffer);
 }
+
+void CheckPage(Fl_Group* page) {
+    for (int i = 0; i < page->children(); ++i) {
+        auto* a = page->child(i);
+        CHECK(Inside(a, page));
+        for (int j = 0; j < i; ++j) {
+            auto* b = page->child(j);
+            if (a->x() < b->x() + b->w() && b->x() < a->x() + a->w() &&
+                a->y() < b->y() + b->h() && b->y() < a->y() + a->h()) {
+                std::fprintf(stderr, "%s (%d x %d): children %d and %d overlap\n",
+                    page->label(), page->w(), page->h(), j, i);
+                ++failures;
+            }
+        }
+    }
+}
+
+void TestShowcase() {
+    for (int width : { 920, 1240 }) {
+        for (auto* page : KShowcasePages::CreateAllPages(20, 116, width, 704)) {
+            CheckPage(page);
+            page->resize(15, 88, 930, 536);
+            CheckPage(page);
+            page->resize(30, 160, 1680, 900);
+            CheckPage(page);
+            delete page;
+        }
+    }
+}
 }
 
 int RunLayoutTests() {
@@ -289,6 +319,7 @@ int RunLayoutTests() {
     TestDock();
     TestContainers();
     TestPainting();
+    TestShowcase();
     std::printf("Layout tests: %d failures\n", failures);
     return failures ? 1 : 0;
 }

@@ -75,6 +75,24 @@ else {
 
 Demo 中的“图像组件”区域会优先查找仓库内 `assets/` 或 `resources/` 下的常见图片文件；没有资源时显示空状态文本，避免硬编码不存在路径。
 
+## 布局与回归测试
+
+- `KHBox` 和 `KVBox` 仅排列可见子控件。布局先预留最小尺寸，剩余空间按拉伸权重分配。控件达到上限后，多出的空间分给其他控件。容器太小时会按比例压缩最小尺寸。
+- `KGridLayout` 先预留显式指定的行列及跨度，再按行填充空位。扩容后会恢复因超出网格容量而隐藏的控件。
+- `KStack` 和 Dock 在切换到某一页时更新该页尺寸。`KSplitterPane` 的拖动范围会扣除边距和分隔条宽度。
+- 批量创建控件可以沿用 FLTK 的 `begin()` 和 `end()`。需要立刻读取几何信息时调用 `activate()`，返回 `false` 表示本次没有重新布局。
+
+使用 Visual Studio 的 v143 工具集和 x64 版 FLTK。项目从 `KswordFrame3.0/fltk/Debug/lib` 或 `KswordFrame3.0/fltk/Release/lib` 链接对应配置的静态库，这两个目录由 Git 忽略。布局基类和成员有变化，已有应用需要重新编译。
+
+在仓库根目录运行以下命令。测试使用离屏绘制，无需打开示例窗口，失败时返回非零退出码。
+
+```powershell
+msbuild KswordFrame3.0.sln /m /p:Platform=x64 /p:Configuration=Debug
+.\x64\Debug\KswordFrame3.0.exe --layout-test
+msbuild KswordFrame3.0.sln /m /p:Platform=x64 /p:Configuration=Release
+.\x64\Release\KswordFrame3.0.exe --layout-test
+```
+
 ## Dock 系统
 
 FLTK 原生 Dock API：

@@ -217,13 +217,18 @@ Fl_Group* CreateInputPage(int x, int y, int w, int h) {
     segments->setItems({ "All", "Stable", "New", "Deprecated" });
     segments->setActiveIndex(1);
 
-    KSwitch* sw = new KSwitch(x + kGap, y + 202, 180, 36, "Feature flag");
+    // Keep both swatches inside the same left column as the search box.
+    const int columnWidth = std::max(260, w / 2 - 22);
+    const int switchWidth = std::min(180, columnWidth / 3);
+    const int swatchWidth = std::min(170, (columnWidth - switchWidth - 2 * kGap) / 2);
+    const int primaryX = x + kGap + switchWidth + kGap;
+    KSwitch* sw = new KSwitch(x + kGap, y + 202, switchWidth, 36, "Feature flag");
     sw->setChecked(true);
     sw->setTexts("Enabled", "Disabled");
 
-    KColorSwatch* primary = new KColorSwatch(x + 214, y + 202, 170, 36, "Primary");
+    KColorSwatch* primary = new KColorSwatch(primaryX, y + 202, swatchWidth, 36, "Primary");
     primary->setSelected(true);
-    KColorSwatch* danger = new KColorSwatch(x + 398, y + 202, 170, 36, "Danger");
+    KColorSwatch* danger = new KColorSwatch(primaryX + swatchWidth + kGap, y + 202, swatchWidth, 36, "Danger");
     danger->setSwatchColor(KThemeManager::instance().theme().danger);
 
     KSection* iconApi = AddSection(x + w / 2 + 8, y + 86, w / 2 - 22, 152, "SVG icon API", "Uses KIcon::LoadThemedSvg with fallback glyph drawing.");
