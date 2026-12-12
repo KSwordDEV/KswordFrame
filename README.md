@@ -2,16 +2,36 @@
 
 KswordFrame3.0 是基于 FLTK 的轻量现代 GUI 封装层，公共控件统一使用 `K*` 命名，例如 `KButton`、`KInput`、`KTable`、`KDockManager`。旧 `Flat*` 名称保留为兼容别名。
 
-## 快速使用
+## 用一个源文件做表单
+
+在 Windows 上准备 Visual Studio C++ v143 工具集、Windows SDK 和 x64 Release 版 FLTK 1.4.4 静态库。仓库包含 FLTK 头文件，静态库目录由 Git 忽略。首次克隆后请把与项目匹配的 `fltk*.lib` 放在 `KswordFrame3.0/fltk/Release/lib`。
+
+在仓库根目录打开 PowerShell，运行 `.\Run-KSword.ps1` 即可编译并启动 [问候助手](examples/Hello.cpp)。完整代码如下。
 
 ```cpp
-#include "KswordGUI/KswordStyle.h"
-#include "KswordWinAPICore/ksword.h"
+#include "KswordGUI/KForm.h"
 
-InitFlatThemeGlobal();
-Fl_Window win(1060, 760, "Demo");
-SetWindowStyle(&win);
+int main() {
+    KForm form(u8"问候助手");
+    auto name = form.input(u8"姓名");
+    auto message = form.text(u8"输入姓名后点击下方按钮");
+    form.button(u8"打招呼", [=] {
+        std::string who = name->value();
+        message->setText(u8"你好，" + (who.empty() ? u8"朋友" : who) + u8"！");
+    });
+    return form.run();
+}
 ```
+
+把示例另存为 UTF-8 编码的 `MyTool.cpp`，运行 `.\Run-KSword.ps1 .\MyTool.cpp`，即可生成 `x64\Release\apps\MyTool.exe`。加上 `-BuildOnly` 可以只编译。原有解决方案的默认启动程序仍是组件演示。
+
+`KForm` 自动初始化主题、安装自绘标题栏、安排控件并管理其生命周期。默认宽度为 420 个逻辑像素，可用 `KForm form("Demo", 520)` 调整。高度由内容决定，放不下时自动垂直滚动。控件按添加顺序从上到下排列，适合输入、选项、按钮和单行结果。需要多列或嵌套布局时可以使用下文的布局类。
+
+- `form.input(label, initial)` 返回输入框，用 `value()` 读取文本。标签和初始值都可省略。
+- `form.checkBox(label, checked)` 返回复选框，默认未选中。
+- `form.text(value)` 返回单行文本，用 `setText()` 更新。文字过长时会被裁剪。
+- `form.button(label, callback)` 接受无参 lambda。控件指针由表单管理，请勿手动释放或在表单销毁后访问。
+- `form.run()` 显示窗口并运行事件循环。应用已有 FLTK 事件循环时用 `form.show()`，并保持表单对象存活。可用 `form.close()` 隐藏窗口。
 
 ## 主题系统
 
@@ -51,6 +71,8 @@ SetWindowStyle(&win);
 `KTextBox` 额外提供：`clear_current_line()`、`clear_previous_line()`、`clear_all()`、`append_text()`。
 
 ## 图像控件
+
+图片缓存按最近访问顺序保留至多 128 条路径记录，估算的像素数据上限为 32 MiB。超过预算的单张图片仍可使用，但不会驻留在该缓存中。使用 `image()` 或 `sharedImage()` 返回的借用指针时，请保留对应的 `KImageResource` 对象。缓存淘汰不会使正在持有的资源失效。
 
 图像框架用于把图片资源和显示控件解耦：
 
@@ -92,6 +114,8 @@ msbuild KswordFrame3.0.sln /m /p:Platform=x64 /p:Configuration=Debug
 msbuild KswordFrame3.0.sln /m /p:Platform=x64 /p:Configuration=Release
 .\x64\Release\KswordFrame3.0.exe --layout-test
 ```
+
+另有两项独立检查。`--memory-test` 测量 2 万行、50 列的表格在空表和写入 2,000 个值时增加的进程私有内存。`--window-test` 会短暂显示窗口，检查原生边框、缩放热区、标签页按需加载、表单回调和滚动，然后自动退出。
 
 ## Dock 系统
 

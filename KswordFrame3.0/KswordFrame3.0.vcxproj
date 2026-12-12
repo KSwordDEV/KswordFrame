@@ -70,6 +70,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(KSwordAppSource)'!=''">
+    <TargetName>$([System.IO.Path]::GetFileNameWithoutExtension('$(KSwordAppSource)'))</TargetName>
+    <IntDir>$(ProjectDir)x64\$(Configuration)\apps\$(TargetName)\</IntDir>
+    <OutDir>$(SolutionDir)x64\$(Configuration)\apps\</OutDir>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -136,15 +141,32 @@
 ;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemGroup>
+  <ItemDefinitionGroup Condition="'$(KSwordAppSource)'!=''">
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(KSwordAppSource)'!=''">
+    <ClCompile Include="$(KSwordAppSource)">
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <ObjectFileName>$(IntDir)AppMain.obj</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup Condition="'$(KSwordAppSource)'==''">
     <ClCompile Include="KswordFrame3.0.cpp" />
+    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="tests\LayoutTests.cpp" />
+    <ClCompile Include="tests\WindowTests.cpp" />
+    <ClCompile Include="KswordGUI\KShowcasePages.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="KswordGUI\KForm.cpp" />
     <ClCompile Include="KswordGUI\KswordStyle.cpp" />
     <ClCompile Include="KswordWinAPICore\Environment.cpp" />
     <ClCompile Include="KswordWinAPICore\KLog.cpp" />
     <ClCompile Include="KswordWinAPICore\ksword.cpp" />
-    <ClCompile Include="Main.cpp" />
-    <ClCompile Include="tests\LayoutTests.cpp" />
-    <ClCompile Include="tests\WindowTests.cpp" />
     <ClCompile Include="KswordGUI\KDataView.cpp" />
     <ClCompile Include="KswordGUI\KDock.cpp" />
     <ClCompile Include="KswordGUI\KIcon.cpp" />
@@ -152,7 +174,6 @@
     <ClCompile Include="KswordGUI\KLayout.cpp" />
     <ClCompile Include="KswordGUI\KNavigation.cpp" />
     <ClCompile Include="KswordGUI\KOverlay.cpp" />
-    <ClCompile Include="KswordGUI\KShowcasePages.cpp" />
     <ClCompile Include="KswordGUI\KTable.cpp" />
     <ClCompile Include="KswordGUI\KTheme.cpp" />
     <ClCompile Include="KswordGUI\KTitleBar.cpp" />
@@ -162,6 +183,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="KswordGUI\KswordStyle.h" />
+    <ClInclude Include="KswordGUI\KForm.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="KswordWinAPICore\Environment.h" />
     <ClInclude Include="KswordWinAPICore\KLog.h" />

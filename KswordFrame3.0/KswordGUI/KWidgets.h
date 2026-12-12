@@ -99,6 +99,7 @@ class KText : public Fl_Box {
 public:
     // Creates a themed text label with a flat background.
     KText(int x, int y, int w, int h, const char* label = nullptr);
+    void setText(const std::string& value) { copy_label(value.c_str()); }
 };
 
 // KPanel is the square container wrapper with themed background and border.

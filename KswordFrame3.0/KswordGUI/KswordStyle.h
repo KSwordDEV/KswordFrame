@@ -8,6 +8,7 @@
 #include "KImage.h"
 #include "KTitleBar.h"
 #include "KWidgets.h"
+#include "KForm.h"
 
 #if __has_include("KDock.h")
 #include "KDock.h"

@@ -39,6 +39,8 @@
     <ClCompile Include="KswordGUI\KswordStyle.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="KswordGUI\KForm.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClInclude Include="KswordGUI\KForm.h"><Filter>头文件</Filter></ClInclude>
   <ClCompile Include="KswordGUI\KDataView.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KDock.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KIcon.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KImage.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KLayout.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KNavigation.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KOverlay.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KShowcasePages.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTable.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTheme.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KTitleBar.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KVisual.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KWidgetFactories.cpp"><Filter>源文件</Filter></ClCompile><ClCompile Include="KswordGUI\KWidgets.cpp"><Filter>源文件</Filter></ClCompile></ItemGroup>
   <ItemGroup>
     <ClInclude Include="KswordWinAPICore\ksword.h">
