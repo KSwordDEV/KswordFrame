@@ -26,10 +26,16 @@ class FormRows : public KVBox {
 public:
     using KVBox::KVBox;
     void drawFrame() override {}
-    void fixHeight(Fl_Widget* widget) {
+    void configureHeight(Fl_Widget* widget, int flexibleMinimum) {
         // Batch initial layout until the first show, even for a long form.
         if (auto* item = ensureItem(widget)) {
-            item->size_policy.setVerticalPolicy(KSizePolicyType::Fixed);
+            if (flexibleMinimum > 0) {
+                item->size_policy.setVerticalPolicy(KSizePolicyType::Expanding);
+                item->minimum_size.height = flexibleMinimum;
+                item->has_minimum_size = true;
+            } else {
+                item->size_policy.setVerticalPolicy(KSizePolicyType::Fixed);
+            }
             invalidate();
         }
     }
@@ -48,7 +54,8 @@ public:
     }
 
     void fit() {
-        const int content = rows->sizeHint().height;
+        // Only scroll the form after its flexible rows reach their minimum height.
+        const int content = rows->minimumSizeHint().height;
         const int offset = std::min(yposition(), std::max(0, content - h()));
         if (offset != yposition()) scroll_to(0, offset);
         const int bar = content > h() ? Fl::scrollbar_size() : 0;
@@ -84,11 +91,11 @@ struct KForm::Impl {
     }
 
     template<class T>
-    T* add(int height, const std::string& label) {
+    T* add(int height, const std::string& label, int flexibleMinimum = 0) {
         CurrentGroup parent(body->rows);
         auto* widget = new T(0, 0, 1, height);
         if (!label.empty()) widget->copy_label(label.c_str());
-        body->rows->fixHeight(widget);
+        body->rows->configureHeight(widget, flexibleMinimum);
         if (prepared) {
             KThemeManager::instance().ApplyTo(widget);
             body->fit();
@@ -152,7 +159,9 @@ KProgressBar* KForm::progress(int maximum) {
 }
 
 KTable* KForm::table(const std::vector<std::string>& headers, int height) {
-    auto* grid = impl_->add<KTable>(std::max(64, height), {});
+    // Keep the original initial height. Leave room for headers and a horizontal scrollbar.
+    auto* grid = height == 0 ? impl_->add<KTable>(160, {}, 80)
+                             : impl_->add<KTable>(std::max(64, height), {});
     grid->set_size(0, static_cast<int>(headers.size()));
     for (int col = 0; col < grid->cols(); ++col) {
         grid->set_col_header_label(col, headers[col].c_str());

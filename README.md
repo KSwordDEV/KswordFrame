@@ -35,7 +35,7 @@ int main() {
 - `form.choice("场次", { "上午", "下午" })` 创建下拉框，默认选中第一项，调用 `text()` 读取选项文字。
 - `form.checkBox(label, checked)` 返回复选框，默认未选中。
 - `form.progress(10)` 创建最大值为 10 的进度条，用 `value(3)` 设置到 30%。省略参数时最大值为 100。
-- `form.table({ "姓名", "场次" })` 创建表格。用 `add_row({ "小王", "上午" })` 追加一行，用 `add_menu_item` 给所有行添加右键操作。
+- `form.table({ "姓名", "场次" })` 创建自动伸缩的表格，初始高度为 160，最小高度为 80。窗口缩放时，多张自动表格平分其他控件用完后剩余的高度。要固定高度可写 `form.table({ "姓名", "场次" }, 200)`。用 `add_row({ "小王", "上午" })` 追加一行，用 `add_menu_item` 给所有行添加右键操作。
 - `form.text(value)` 返回单行文本，用 `setText()` 更新。文字过长时会被裁剪。
 - `form.button(label, callback)` 接受无参 lambda。控件指针由表单管理，请勿手动释放或在表单销毁后访问。
 - `form.run()` 显示窗口并运行事件循环。应用已有 FLTK 事件循环时用 `form.show()`，并保持表单对象存活。可用 `form.close()` 隐藏窗口。
@@ -50,7 +50,7 @@ int main() {
 
 int main() {
     KForm form("本机进程");
-    auto table = form.table({ "进程名", "PID", "线程数" }, 320);
+    auto table = form.table({ "进程名", "PID", "线程数" });
     const auto snapshot = ks::r3::process::EnumerateProcessesByNtQuerySystemInformation();
     if (!snapshot.success || !snapshot.complete)
         form.text(ks::str::Utf16ToUtf8(snapshot.diagnosticText));

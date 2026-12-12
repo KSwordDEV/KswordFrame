@@ -19,7 +19,8 @@ public:
     KChoice* choice(const std::string& label, const std::vector<std::string>& items, int selected = 0);
     KCheckBox* checkBox(const std::string& label, bool checked = false);
     KProgressBar* progress(int maximum = 100);
-    KTable* table(const std::vector<std::string>& headers, int height = 160);
+    // Omit height (or pass 0) to share the available height. Positive values are fixed.
+    KTable* table(const std::vector<std::string>& headers, int height = 0);
     KButton* button(const std::string& label, std::function<void()> clicked);
 
     void show();
