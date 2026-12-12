@@ -1,6 +1,6 @@
 #include "KOverlay.h"
 
-#include "fl_draw.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cmath>
@@ -155,7 +155,6 @@ void KOverlayMask::draw() {
     if (!visible_) return; const KTheme& t = KThemeManager::instance().theme(); (void)opacity_;
     fl_push_clip(x(), y(), w(), h()); fl_color(t.pressed); fl_rectf(x(), y(), w(), h()); fl_pop_clip();
 }
-
 
 KModalMask::KModalMask(int x, int y, int w, int h, const char* label)
     : Fl_Widget(x, y, w, h, label), visible_(false), opacity_(0.55), message_(label ? label : ""), accent_color_(FL_BACKGROUND_COLOR) {

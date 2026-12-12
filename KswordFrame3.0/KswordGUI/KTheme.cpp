@@ -1,28 +1,11 @@
 #include "KTheme.h"
 
-// KWidgets.h currently owns KImageView. Keep this include optional so theme
-// refresh can still compile in partial checkouts where the image widget is absent.
-#if __has_include("KWidgets.h")
 #include "KWidgets.h"
-#define KSWORD_THEME_HAS_KIMAGE_VIEW 1
-#else
-#define KSWORD_THEME_HAS_KIMAGE_VIEW 0
-#endif
 
-#include "Fl.H"
-#include "Fl_Box.H"
-#include "Fl_Choice.H"
-#include "Fl_Group.H"
-#include "Fl_Input_.H"
-#include "Fl_Progress.H"
-#include "Fl_Table.H"
-#include "Fl_Text_Display.H"
-#include "Fl_Valuator.H"
-#include "fl_draw.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <string>
-#include <typeinfo>
 
 namespace {
 constexpr int kThemeFontSize = 12;
@@ -93,17 +76,6 @@ void ApplyValuatorPalette(Fl_Valuator* valuator, const KTheme& theme) {
     valuator->labelsize(kThemeFontSize);
 }
 
-// IsImageViewWidget detects KImageView by RTTI text when the concrete type is
-// unavailable. Input is a widget pointer; output is true only for image views.
-bool IsImageViewWidget(Fl_Widget* widget) {
-    if (!widget) {
-        return false;
-    }
-    const std::string runtimeName = typeid(*widget).name();
-    return runtimeName.find("KImageView") != std::string::npos;
-}
-
-#if KSWORD_THEME_HAS_KIMAGE_VIEW
 // ApplyImageViewPalette writes KImageView's theme palette without triggering
 // per-field redraws, so custom drawing uses the active colors while RefreshAll
 // remains responsible for the single top-level repaint.
@@ -119,22 +91,6 @@ void ApplyImageViewPalette(KImageView* imageView, const KTheme& theme) {
     imageView->labelfont(FL_HELVETICA);
     imageView->labelsize(kThemeFontSize);
 }
-#else
-// ApplyImageViewPalette maps theme colors onto generic FLTK widget fields that
-// KImageView can read without KTheme.cpp depending on KImage.h. Background uses
-// color(), border uses selection_color(), and empty-state text uses labelcolor().
-void ApplyImageViewPalette(Fl_Widget* widget, const KTheme& theme) {
-    if (!widget) {
-        return;
-    }
-    widget->box(FL_FLAT_BOX);
-    widget->color(theme.controlBg);
-    widget->selection_color(theme.border);
-    widget->labelcolor(theme.mutedText);
-    widget->labelfont(FL_HELVETICA);
-    widget->labelsize(kThemeFontSize);
-}
-#endif
 
 // ApplyTextDisplayPalette pins the colors used by FLTK text display redraws.
 // Input is an existing display and active theme; processing writes palette and
@@ -218,19 +174,12 @@ void KThemeManager::ApplyTo(Fl_Widget* widget) {
     const KTheme& t = theme_;
     ApplyCommonTypography(widget, t);
 
-#if KSWORD_THEME_HAS_KIMAGE_VIEW
     if (auto* imageView = dynamic_cast<KImageView*>(widget)) {
         // Direct KImageView handling keeps its custom draw colors synchronized
         // with KTheme rather than relying only on generic FLTK color slots.
         ApplyImageViewPalette(imageView, t);
     }
-#else
-    if (IsImageViewWidget(widget)) {
-        // KImageView is handled before generic groups/boxes so its background,
-        // border, and empty-state text stay aligned with the active KTheme.
-        ApplyImageViewPalette(widget, t);
-    }
-#endif
+
     else if (auto* win = dynamic_cast<Fl_Window*>(widget)) {
         win->color(t.windowBg);
         win->labelcolor(t.text);

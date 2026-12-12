@@ -1,12 +1,7 @@
 #ifndef KSWORD_GUI_KDOCK_H
 #define KSWORD_GUI_KDOCK_H
 
-// Keep FLTK legacy aliases quiet in projects that compile with stricter warnings.
-#define FL_NO_DEPRECATED
-
-#include "Fl_Group.H"
-#include "Fl_Window.H"
-#include "Fl_Widget.H"
+#include "KFLTK.h"
 
 #include <istream>
 #include <string>

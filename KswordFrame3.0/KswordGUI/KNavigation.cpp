@@ -1,6 +1,6 @@
 #include "KNavigation.h"
 
-#include "fl_draw.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cctype>
@@ -330,7 +330,6 @@ int KSectionHeader::handle(int event) {
     if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE && !action_text_.empty() && Fl::event_x() >= x() + w() - 120) { do_callback(); return 1; }
     return Fl_Widget::handle(event);
 }
-
 
 KCardGrid::KCardGrid(int x, int y, int w, int h, const char* label)
     : Fl_Group(x, y, w, h, label), items_(), active_index_(-1), hover_index_(-1), columns_(3), gap_(10), accent_color_(FL_BACKGROUND_COLOR) {

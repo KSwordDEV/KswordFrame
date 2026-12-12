@@ -1,11 +1,6 @@
 #include "KImage.h"
 
-#include "Fl_BMP_Image.H"
-#include "Fl_Image.H"
-#include "Fl_JPEG_Image.H"
-#include "Fl_RGB_Image.H"
-#include "Fl_Shared_Image.H"
-#include "fl_utf8.h"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cstdint>

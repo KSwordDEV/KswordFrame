@@ -3,8 +3,7 @@
 
 #include "KTheme.h"
 
-#include "Fl_Group.H"
-#include "Fl_Widget.H"
+#include "KFLTK.h"
 
 #include <string>
 #include <vector>

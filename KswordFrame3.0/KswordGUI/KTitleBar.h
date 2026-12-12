@@ -1,9 +1,7 @@
 #ifndef KSWORD_GUI_KTITLEBAR_H
 #define KSWORD_GUI_KTITLEBAR_H
 
-#include "Fl_Group.H"
-#include "Fl_Image.H"
-#include "Fl_Window.H"
+#include "KFLTK.h"
 
 #include <string>
 

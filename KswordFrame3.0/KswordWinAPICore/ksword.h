@@ -1,10 +1,8 @@
 #ifndef KSWORD_HEAD_FILE
 #define KSWORD_HEAD_FILE
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+#include "AdminState.h"
+#include "ModulePath.h"
 
 #include <string>
 
@@ -14,16 +12,16 @@
 #undef GetUserName
 #endif
 
-// GetUserName returns the current Windows account name as a narrow string.
+// GetUserName returns the current Windows account name as UTF-8.
 std::string GetUserName();
 
-// GetHostName returns the current computer name as a narrow string.
+// GetHostName returns the current computer name as UTF-8.
 std::string GetHostName();
 
 // IsAdmin checks whether the current process token belongs to Administrators.
 bool IsAdmin();
 
-// GetSelfPath returns the absolute executable path for the current process.
+// GetSelfPath returns the executable path in UTF-8.
 std::string GetSelfPath();
 
 // KEnsureAppUserModelID assigns the stable shell identity used by taskbar and

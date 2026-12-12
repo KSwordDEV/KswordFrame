@@ -1,9 +1,6 @@
 #ifndef KSWORD_GUI_KIMAGE_H
 #define KSWORD_GUI_KIMAGE_H
 
-// Keep FLTK deprecated aliases disabled for newer FLTK headers and strict builds.
-#define FL_NO_DEPRECATED
-
 #include <memory>
 #include <string>
 

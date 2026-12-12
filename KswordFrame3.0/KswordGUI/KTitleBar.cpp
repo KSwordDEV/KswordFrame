@@ -17,20 +17,15 @@
 #include "../resource.h"
 #include "../KswordWinAPICore/ksword.h"
 
-#include "Fl.H"
-#include "Fl_ICO_Image.H"
-#include "Fl_PNG_Image.H"
-#include "fl_draw.H"
+#include "KFLTK.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
-// The bundled FLTK headers in this repository are included without an FL/
-// prefix, while platform.H expects that layout. Declare only the Win32 handle
-// bridge we need and keep the implementation linked from the existing FLTK lib.
-extern HWND fl_win32_xid(const Fl_Window* window);
+#include <FL/platform.H>
 
 namespace {
 constexpr int kTitleBarHeight = 42;
@@ -72,46 +67,6 @@ Fl_Color BlendColor(Fl_Color foreground, Fl_Color background, double opacity) {
         ClampByte(static_cast<int>(fb * opacity + bb * inv + 0.5)));
 }
 
-// FileExists checks whether a path points to a readable filesystem object.
-bool FileExists(const std::string& path) {
-    if (path.empty()) {
-        return false;
-    }
-    const DWORD attrs = ::GetFileAttributesA(path.c_str());
-    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
-}
-
-// DirectoryOf extracts the parent directory from a Windows path.
-std::string DirectoryOf(const std::string& path) {
-    const std::size_t pos = path.find_last_of("\\/");
-    if (pos == std::string::npos) {
-        return "";
-    }
-    return path.substr(0, pos);
-}
-
-// JoinPath appends a relative path to a base directory using a backslash.
-std::string JoinPath(const std::string& base, const std::string& child) {
-    if (base.empty()) {
-        return child;
-    }
-    const char last = base[base.size() - 1];
-    if (last == '\\' || last == '/') {
-        return base + child;
-    }
-    return base + "\\" + child;
-}
-
-// ExecutableDirectory returns the directory containing the running module.
-std::string ExecutableDirectory() {
-    char modulePath[MAX_PATH] = {};
-    const DWORD written = ::GetModuleFileNameA(nullptr, modulePath, MAX_PATH);
-    if (written == 0 || written >= MAX_PATH) {
-        return "";
-    }
-    return DirectoryOf(modulePath);
-}
-
 // RCDATA stays mapped for the lifetime of this module.
 struct ResourceBytes {
     const unsigned char* data = nullptr;
@@ -128,27 +83,15 @@ ResourceBytes ReadResourceBytes(int id) {
         static_cast<int>(::SizeofResource(module, resource)) };
 }
 
-// ResolveProjectAsset finds a resource file when running from the source tree or
-// from x64/Debug|Release. Input is the resource.h relative path; output may be empty.
+// Custom builds without embedded thumbnails can supply loose assets.
 std::string ResolveProjectAsset(const char* relativePath) {
-    if (!relativePath || !*relativePath) {
-        return "";
+    namespace fs = std::filesystem;
+    const auto exe = fs::path(ks::r3::common::ModulePath()).parent_path();
+    for (const auto& path : { exe / relativePath, fs::path(relativePath), fs::path("KswordFrame3.0") / relativePath }) {
+        std::error_code ec;
+        if (fs::is_regular_file(path, ec)) return path.u8string();
     }
-
-    const std::string relative(relativePath);
-    const std::string exeDir = ExecutableDirectory();
-    std::vector<std::string> candidates;
-    candidates.push_back(relative);
-    candidates.push_back(JoinPath(exeDir, relative));
-    candidates.push_back(JoinPath(JoinPath(exeDir, "..\\..\\KswordFrame3.0"), relative));
-    candidates.push_back(JoinPath(JoinPath(exeDir, "..\\.."), relative));
-
-    for (const std::string& candidate : candidates) {
-        if (FileExists(candidate)) {
-            return candidate;
-        }
-    }
-    return "";
+    return {};
 }
 
 // WindowHandle maps an FLTK window to HWND only after the window has been shown.

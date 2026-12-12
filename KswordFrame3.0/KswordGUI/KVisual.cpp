@@ -1,7 +1,6 @@
 #include "KVisual.h"
 
-#include "fl_draw.H"
-#include "Fl_Image.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cctype>
@@ -236,7 +235,6 @@ void KMetricCard::draw() {
     fl_color(accent); fl_rectf(x(), y(), 4, h()); DrawText(title_, x() + 14, y() + 10, w() - 28, 18, t.mutedText, FL_ALIGN_LEFT); DrawText(value_, x() + 14, y() + 34, w() - 28, 30, t.text, FL_ALIGN_LEFT, 22);
     DrawText(trend_, x() + 14, y() + h() - 28, w() - 28, 18, trend_positive_ ? t.success : t.danger, FL_ALIGN_LEFT); fl_pop_clip();
 }
-
 
 KStatCard::KStatCard(int x, int y, int w, int h, const char* label)
     : Fl_Widget(x, y, w, h, label), title_(label ? label : ""), value_("0"), caption_(), icon_name_(), icon_role_(KIconColorRole::Primary), accent_color_(FL_BACKGROUND_COLOR) {

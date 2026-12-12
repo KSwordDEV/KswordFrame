@@ -2,7 +2,7 @@
 
 #include "KTheme.h"
 
-#include "Fl_RGB_Image.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cctype>
@@ -14,54 +14,6 @@
 #include <mutex>
 #include <sstream>
 #include <vector>
-
-
-struct NSVGimage;
-
-// Local declaration mirrors FLTK's Fl_SVG_Image layout because this project keeps
-// FLTK headers in a flat include directory while the bundled SVG header includes
-// <FL/...> paths. Inputs, processing, and returns remain FLTK-owned at link time.
-class FL_EXPORT Fl_SVG_Image : public Fl_RGB_Image {
-private:
-    typedef struct {
-        NSVGimage* svg_image;
-        int ref_count;
-    } counted_NSVGimage;
-    counted_NSVGimage* counted_svg_image_;
-    bool rasterized_;
-    int raster_w_;
-    int raster_h_;
-    bool to_desaturate_;
-    Fl_Color average_color_;
-    float average_weight_;
-    float svg_scaling_(int W, int H);
-    void rasterize_(int W, int H);
-    void cache_size_(int& width, int& height) FL_OVERRIDE;
-    void init_(const char* name, const unsigned char* filedata, std::size_t length);
-    Fl_SVG_Image(const Fl_SVG_Image* source);
-
-public:
-    bool proportional;
-    Fl_SVG_Image(const char* filename);
-    Fl_SVG_Image(const char* sharedname, const char* svg_data);
-    Fl_SVG_Image(const char* sharedname, const unsigned char* svg_data, std::size_t length);
-    virtual ~Fl_SVG_Image();
-    Fl_Image* copy(int W, int H) const FL_OVERRIDE;
-    Fl_Image* copy() const {
-        return Fl_Image::copy();
-    }
-    void resize(int width, int height);
-    void desaturate() FL_OVERRIDE;
-    void color_average(Fl_Color c, float i) FL_OVERRIDE;
-    void draw(int X, int Y, int W, int H, int cx = 0, int cy = 0) FL_OVERRIDE;
-    void draw(int X, int Y) {
-        draw(X, Y, w(), h(), 0, 0);
-    }
-    Fl_SVG_Image* as_svg_image() FL_OVERRIDE {
-        return this;
-    }
-    void normalize() FL_OVERRIDE;
-};
 
 namespace {
 // KIconCacheEntry owns the themed SVG text and parsed FLTK image returned to callers.

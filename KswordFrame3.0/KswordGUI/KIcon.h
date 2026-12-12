@@ -1,10 +1,7 @@
 #ifndef KSWORD_GUI_KICON_H
 #define KSWORD_GUI_KICON_H
 
-// Keep FLTK deprecated aliases disabled for newer FLTK headers and strict builds.
-#define FL_NO_DEPRECATED
-
-#include "Fl.H"
+#include "KFLTK.h"
 
 #include <string>
 

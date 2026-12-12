@@ -3,16 +3,11 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#ifdef COLOR_BACKGROUND
-#undef COLOR_BACKGROUND
-#endif
 #endif
 
 #include "KWidgets.h"
 
-#include "KPaintDebug.h"
-
-#include "fl_draw.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -247,15 +242,14 @@ KTable::KTable(int x, int y, int w, int h, const char* label)
     // grid painting, so FLTK should not draw an extra box that can leave stale
     // pixels during partial selection redraws.
     box(FL_NO_BOX);
-    color(COLOR_WINDOW_BG);
+    color(KThemeManager::instance().theme().windowBg);
     selection_color(theme.selection);
     labelfont(FL_HELVETICA);
     labelsize(kTableFontSize);
-    labelcolor(COLOR_TEXT);
+    labelcolor(KThemeManager::instance().theme().text);
 }
 
 void KTable::draw() {
-    KPaintDebugTraceDraw("KTable", this);
     ensure_size(rows(), cols());
     Fl_Table::draw();
 }

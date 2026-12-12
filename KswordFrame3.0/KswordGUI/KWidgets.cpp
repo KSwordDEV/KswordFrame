@@ -1,9 +1,6 @@
 #include "KWidgets.h"
 
-#include "KPaintDebug.h"
-
-#include "Fl_Shared_Image.H"
-#include "fl_draw.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <cmath>
@@ -235,7 +232,6 @@ KPanel::KPanel(int x, int y, int w, int h, const char* label)
 }
 
 void KPanel::draw() {
-    KPaintDebugTraceDraw("KPanel", this);
     if (HasOnlyChildDamage(this)) {
         // Child-only damage is the key focus/click path for inputs, text
         // displays, and tables. Delegate to FLTK child drawing without
@@ -289,7 +285,6 @@ const std::string& KCard::subtitle() const {
 }
 
 void KCard::draw() {
-    KPaintDebugTraceDraw("KCard", this);
     if (HasOnlyChildDamage(this)) {
         // Do not repaint the card shell for child focus/caret/selection
         // changes; otherwise siblings can disappear until a full redraw.
@@ -333,7 +328,6 @@ KToolbar::KToolbar(int x, int y, int w, int h, const char* label)
 }
 
 void KToolbar::draw() {
-    KPaintDebugTraceDraw("KToolbar", this);
     if (HasOnlyChildDamage(this)) {
         // Toolbar children such as buttons and inputs handle their own
         // focused/pressed state paints. Avoid clearing the toolbar surface
@@ -393,7 +387,6 @@ const std::string& KStatusBar::rightText() const {
 }
 
 void KStatusBar::draw() {
-    KPaintDebugTraceDraw("KStatusBar", this);
     if (HasOnlyChildDamage(this)) {
         // Status bars can host child indicators; child-only damage must not
         // clear the whole strip because FLTK may skip repainting siblings.
@@ -854,7 +847,6 @@ const std::string& KImageView::loadFailedText() const {
 }
 
 void KImageView::draw() {
-    KPaintDebugTraceDraw("KImageView", this);
 
     const int inset = border_visible_ ? 1 : 0;
     const int content_x = x() + inset;

@@ -3,8 +3,7 @@
 
 #include "KTheme.h"
 
-#include "Fl_Group.H"
-#include "Fl_Scroll.H"
+#include "KFLTK.h"
 
 #include <memory>
 #include <string>

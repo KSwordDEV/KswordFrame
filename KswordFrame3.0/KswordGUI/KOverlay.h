@@ -3,9 +3,7 @@
 
 #include "KTheme.h"
 
-#include "Fl_Widget.H"
-#include "Fl_Window.H"
-#include "Fl_Double_Window.H"
+#include "KFLTK.h"
 
 #include <string>
 #include <vector>
@@ -142,7 +140,6 @@ private:
     bool visible_;
     double opacity_;
 };
-
 
 // KModalMask draws a blocking modal scrim with optional centered status message.
 class KModalMask : public Fl_Widget {

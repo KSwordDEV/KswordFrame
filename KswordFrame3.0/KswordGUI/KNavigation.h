@@ -3,10 +3,7 @@
 
 #include "KTheme.h"
 
-#include "Fl_Group.H"
-#include "Fl_Widget.H"
-#include "Fl_Window.H"
-#include "Fl_Double_Window.H"
+#include "KFLTK.h"
 
 #include <string>
 #include <vector>
@@ -245,7 +242,6 @@ private:
     std::string action_text_;
     Fl_Color accent_color_;
 };
-
 
 // KCardGridItem stores one card entry for grid-style overview panels.
 struct KCardGridItem {

@@ -2,8 +2,8 @@
 
 // The first ICON resource becomes the executable shell icon used by Explorer,
 // Task Manager, and default Win32 window icon selection.
-IDI_KSWORD_APP_ICON ICON "KSwordWindow.ico"
+IDI_KSWORD_APP_ICON ICON "Resources\\app.ico"
 
-// Build-WindowIcons.ps1 prepares the title bar at its actual display size.
-IDR_KSWORD_CAPTION_RGBA RCDATA "KSwordCaption.rgba"
-IDR_KSWORD_LOGO_RGBA RCDATA "KSwordLogo.rgba"
+// Ready-to-draw RGBA thumbnails avoid decoding large images during startup.
+IDR_KSWORD_CAPTION_RGBA RCDATA "Resources\\KSwordCaption.rgba"
+IDR_KSWORD_LOGO_RGBA RCDATA "Resources\\KSwordLogo.rgba"

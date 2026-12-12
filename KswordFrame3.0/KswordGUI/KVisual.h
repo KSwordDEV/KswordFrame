@@ -4,8 +4,7 @@
 #include "KTheme.h"
 #include "KIcon.h"
 
-#include "Fl_Button.H"
-#include "Fl_Widget.H"
+#include "KFLTK.h"
 
 #include <string>
 #include <vector>
@@ -230,7 +229,6 @@ private:
     bool trend_positive_;
     Fl_Color accent_color_;
 };
-
 
 // KStatCard draws a richer KPI card with optional SVG icon, caption, and accent bar.
 class KStatCard : public Fl_Widget {

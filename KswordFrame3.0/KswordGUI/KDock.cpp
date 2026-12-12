@@ -1,8 +1,6 @@
 #include "KDock.h"
 #include "KTheme.h"
-#include "Fl.H"
-#include "Fl_Double_Window.H"
-#include "fl_draw.H"
+#include "KFLTK.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>

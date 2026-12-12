@@ -1,6 +1,6 @@
 #include "KForm.h"
 #include "KTitleBar.h"
-#include "Fl_Double_Window.H"
+#include "KFLTK.h"
 
 #include <algorithm>
 #include <utility>

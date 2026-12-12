@@ -1,12 +1,7 @@
 #ifndef KSWORD_GUI_KTHEME_H
 #define KSWORD_GUI_KTHEME_H
 
-// Keep FLTK deprecated aliases disabled for newer FLTK headers and strict builds.
-#define FL_NO_DEPRECATED
-
-#include "Fl.H"
-#include "Fl_Widget.H"
-#include "Fl_Window.H"
+#include "KFLTK.h"
 
 #include <vector>
 
@@ -87,24 +82,6 @@ private:
     KTheme theme_;
     std::vector<Fl_Window*> windows_;
 };
-
-// Compatibility macros keep older code compiling while reading the dynamic theme.
-// Win32 defines COLOR_BACKGROUND as a system color index. The legacy Ksword GUI
-// layer used the same macro name for theme background, so undefine it here before
-// reintroducing the GUI compatibility macro.
-#ifdef COLOR_BACKGROUND
-#undef COLOR_BACKGROUND
-#endif
-#define COLOR_PRIMARY        (KThemeManager::instance().theme().primary)
-#define COLOR_PRIMARY_LIGHT  (KThemeManager::instance().theme().primaryLight)
-#define COLOR_PRIMARY_DARK   (KThemeManager::instance().theme().primaryDark)
-#define COLOR_BACKGROUND     (KThemeManager::instance().theme().panelBg)
-#define COLOR_WINDOW_BG      (KThemeManager::instance().theme().windowBg)
-#define COLOR_TEXT           (KThemeManager::instance().theme().text)
-#define COLOR_BORDER         (KThemeManager::instance().theme().border)
-#define COLOR_BORDER_BLUE    (KThemeManager::instance().theme().primary)
-#define COLOR_BORDER_BLACK   (KThemeManager::instance().theme().text)
-#define COLOR_PUSHED_DOWN    (KThemeManager::instance().theme().pressed)
 
 // Returns the shared flat box type that fills with the widget color and strokes
 // a 1px themed border. Editable/selectable controls (inputs, choices, sliders,
