@@ -65,13 +65,13 @@ public:
     // Returns the last load error, or an empty string when valid or never loaded.
     const std::string& error() const;
 
-    // Returns the cached FLTK image pointer; caller must not delete or release it.
+    // Borrowed for the lifetime of this resource. Keep a handle while using it.
     Fl_Image* image() const;
 
-    // Returns the cached shared image pointer; caller must not delete or release it.
+    // Borrowed for the lifetime of this resource. Keep a handle while using it.
     Fl_Shared_Image* sharedImage() const;
 
-    // Returns true when the exact path has a cached success or failure entry.
+    // Recently used paths are retained up to 128 entries and 32 MiB of estimated pixels.
     static bool cached(const std::string& path);
 
     // Removes one exact path from the cache; live KImageResource handles remain valid.

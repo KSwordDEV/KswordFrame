@@ -224,16 +224,10 @@ bool CopyTextToClipboard(const char* text, int length) {
 }
 }
 
-KTable::ContextMenuBinding::ContextMenuBinding()
-    : callback(nullptr), user_data(nullptr) {
-}
-
 KTable::KTable(int x, int y, int w, int h, const char* label)
     : Fl_Table(x, y, w, h, label),
       col_labels_(),
       cells_(),
-      row_context_menu_callbacks_(),
-      cell_context_menu_callbacks_(),
       row_height_(24),
       col_width_(120),
       context_menu_x_(0),
@@ -367,7 +361,20 @@ void KTable::set_cell(int row, int col, const char* text) {
         return;
     }
     ensure_size(std::max(rows(), row + 1), std::max(cols(), col + 1));
-    cells_[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)] = text ? text : "";
+    auto& values = cells_[row];
+    if (!text || !*text) {
+        if (col >= static_cast<int>(values.size())) return;
+        std::string().swap(values[col]);
+        while (!values.empty() && values.back().empty()) values.pop_back();
+        if (values.empty()) std::vector<std::string>().swap(values);
+    } else if (col >= static_cast<int>(values.size())) {
+        // The input may be the result of cell() on this same row.
+        std::string value(text);
+        values.resize(col + 1);
+        values[col] = std::move(value);
+    } else {
+        values[col] = text;
+    }
     redraw();
 }
 
@@ -401,8 +408,8 @@ void KTable::set_row_context_menu_callback(int row, ContextMenuCallback callback
         return;
     }
     ensure_size(std::max(rows(), row + 1), cols());
-    row_context_menu_callbacks_[static_cast<std::size_t>(row)].callback = callback;
-    row_context_menu_callbacks_[static_cast<std::size_t>(row)].user_data = user_data;
+    if (callback) context_menus_[{row, -1}] = {callback, user_data};
+    else context_menus_.erase({row, -1});
 }
 
 void KTable::set_cell_context_menu_callback(int row, int col, ContextMenuCallback callback, void* user_data) {
@@ -410,8 +417,8 @@ void KTable::set_cell_context_menu_callback(int row, int col, ContextMenuCallbac
         return;
     }
     ensure_size(std::max(rows(), row + 1), std::max(cols(), col + 1));
-    cell_context_menu_callbacks_[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)].callback = callback;
-    cell_context_menu_callbacks_[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)].user_data = user_data;
+    if (callback) context_menus_[{row, col}] = {callback, user_data};
+    else context_menus_.erase({row, col});
 }
 
 void KTable::set_builtin_copy_context_menu_enabled(bool enabled) {
@@ -456,15 +463,27 @@ void KTable::ensure_size(int rows_value, int cols_value) {
     if (cols() != cols_value) {
         cols(cols_value);
     }
-    col_labels_.resize(static_cast<std::size_t>(cols_value));
-    cells_.resize(static_cast<std::size_t>(rows_value));
-    for (auto& row : cells_) {
-        row.resize(static_cast<std::size_t>(cols_value));
+    const auto nrows = static_cast<std::size_t>(rows_value);
+    const auto ncols = static_cast<std::size_t>(cols_value);
+    if (cells_.size() == nrows && col_labels_.size() == ncols) return;
+    const bool fewer_rows = nrows < cells_.size();
+    const bool fewer_cols = ncols < col_labels_.size();
+    cells_.resize(nrows);
+    col_labels_.resize(ncols);
+    if (fewer_rows) {
+        context_menus_.erase(context_menus_.lower_bound({rows_value, -1}), context_menus_.end());
+        if (nrows < cells_.capacity() / 2) cells_.shrink_to_fit();
     }
-    row_context_menu_callbacks_.resize(static_cast<std::size_t>(rows_value));
-    cell_context_menu_callbacks_.resize(static_cast<std::size_t>(rows_value));
-    for (auto& callbacks : cell_context_menu_callbacks_) {
-        callbacks.resize(static_cast<std::size_t>(cols_value));
+    if (fewer_cols) {
+        for (auto& row : cells_) {
+            if (row.size() > ncols) row.resize(ncols);
+            if (ncols < row.capacity() / 2) row.shrink_to_fit();
+        }
+        if (ncols < col_labels_.capacity() / 2) col_labels_.shrink_to_fit();
+        for (auto it = context_menus_.begin(); it != context_menus_.end();) {
+            if (it->first.second >= cols_value) it = context_menus_.erase(it);
+            else ++it;
+        }
     }
 }
 
@@ -473,19 +492,12 @@ bool KTable::trigger_context_menu_callback(int row, int col) {
         return false;
     }
     ensure_size(rows(), cols());
-    if (col >= 0 && col < cols()) {
-        ContextMenuBinding& cell_binding = cell_context_menu_callbacks_[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)];
-        if (cell_binding.callback) {
-            cell_binding.callback(this, row, col, cell_binding.user_data);
-            return true;
-        }
-    }
-    ContextMenuBinding& row_binding = row_context_menu_callbacks_[static_cast<std::size_t>(row)];
-    if (row_binding.callback) {
-        row_binding.callback(this, row, col, row_binding.user_data);
-        return true;
-    }
-    return false;
+    auto it = context_menus_.find({row, col});
+    if (it == context_menus_.end()) it = context_menus_.find({row, -1});
+    if (it == context_menus_.end()) return false;
+    const auto binding = it->second;
+    binding.callback(this, row, col, binding.user_data);
+    return true;
 }
 
 bool KTable::show_builtin_copy_context_menu(int row, int col) {

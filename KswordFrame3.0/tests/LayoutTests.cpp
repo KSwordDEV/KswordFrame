@@ -2,6 +2,7 @@
 #include "../KswordGUI/KDock.h"
 #include "../KswordGUI/KNavigation.h"
 #include "../KswordGUI/KShowcasePages.h"
+#include "../KswordGUI/KWidgets.h"
 #include "Fl_Box.H"
 #include "fl_draw.H"
 
@@ -309,6 +310,52 @@ void TestShowcase() {
         }
     }
 }
+
+void TestTableAndCache() {
+    struct Table : KTable {
+        using KTable::KTable;
+        void rightClick(int row, int col) {
+            int width = 0, height = 0;
+            find_cell(CONTEXT_CELL, row, col, Fl::e_x, Fl::e_y, width, height);
+            Fl::e_x += width / 2;
+            Fl::e_y += height / 2;
+            Fl::e_keysym = FL_Button + FL_RIGHT_MOUSE;
+            handle(FL_PUSH);
+        }
+    };
+    Table table(0, 0, 480, 220);
+    table.end();
+    table.set_builtin_copy_context_menu_enabled(false);
+    table.set_size(4, 3);
+    table.set_cell(1, 0, "original");
+    table.set_cell(1, 2, table.cell(1, 0));
+    CHECK(std::string(table.cell(1, 2)) == "original" && !*table.cell(1, 1));
+    table.set_cell(1, 2, nullptr);
+    CHECK(!*table.cell(1, 2) && !*table.cell(3, 2));
+    int row = 0, cell = 0;
+    auto count = [](KTable*, int, int, void* data) { ++*static_cast<int*>(data); };
+    table.set_row_context_menu_callback(1, count, &row);
+    table.set_cell_context_menu_callback(1, 2, count, &cell);
+    table.rightClick(1, 2);
+    CHECK(cell == 1 && row == 0);
+    table.set_size(3, 1);
+    table.set_size(4, 3);
+    table.rightClick(1, 2);
+    CHECK(cell == 1 && row == 1);
+    table.set_row_context_menu_callback(1, nullptr);
+    table.rightClick(1, 2);
+    CHECK(row == 1);
+
+    KImageResource::clearCache();
+    auto logo = KImageResource::Load("KswordFrame3.0/Resources/app_logo.png");
+    if (!logo.valid()) logo = KImageResource::Load("Resources/app_logo.png");
+    if (!logo.valid()) logo = KImageResource::Load("../../KswordFrame3.0/Resources/app_logo.png");
+    CHECK(logo.valid() && KImageResource::cached(logo.path()));
+    for (int i = 0; i < 130; ++i) KImageResource::Load("missing-test-" + std::to_string(i));
+    CHECK(!KImageResource::cached(logo.path()) && logo.valid() && logo.image()->w() > 0);
+    CHECK(!KImageResource::cached("missing-test-0") && KImageResource::cached("missing-test-129"));
+    KImageResource::clearCache();
+}
 }
 
 int RunLayoutTests() {
@@ -320,6 +367,7 @@ int RunLayoutTests() {
     TestContainers();
     TestPainting();
     TestShowcase();
+    TestTableAndCache();
     std::printf("Layout tests: %d failures\n", failures);
     return failures ? 1 : 0;
 }

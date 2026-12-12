@@ -23,7 +23,7 @@
 #include "fl_draw.H"
 
 #include <algorithm>
-#include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -112,50 +112,20 @@ std::string ExecutableDirectory() {
     return DirectoryOf(modulePath);
 }
 
-// ReadResourceBytes reads one RT_RCDATA resource from the current executable.
-std::vector<unsigned char> ReadResourceBytes(int resourceId) {
-    HMODULE module = ::GetModuleHandleW(nullptr);
-    if (!module) {
-        return {};
-    }
-    HRSRC resource = ::FindResourceW(module, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
-    if (!resource) {
-        return {};
-    }
-    const DWORD size = ::SizeofResource(module, resource);
-    HGLOBAL loaded = ::LoadResource(module, resource);
-    if (!loaded || size == 0) {
-        return {};
-    }
-    const void* data = ::LockResource(loaded);
-    if (!data) {
-        return {};
-    }
-    const unsigned char* begin = static_cast<const unsigned char*>(data);
-    return std::vector<unsigned char>(begin, begin + size);
-}
+// RCDATA stays mapped for the lifetime of this module.
+struct ResourceBytes {
+    const unsigned char* data = nullptr;
+    int size = 0;
+};
 
-// ExtractResourceToTemp writes an embedded resource to a stable temp file for
-// FLTK image loaders that accept paths rather than memory buffers.
-std::string ExtractResourceToTemp(int resourceId, const char* fileName) {
-    const std::vector<unsigned char> bytes = ReadResourceBytes(resourceId);
-    if (bytes.empty() || !fileName || !*fileName) {
-        return "";
-    }
-
-    char tempDir[MAX_PATH] = {};
-    const DWORD count = ::GetTempPathA(MAX_PATH, tempDir);
-    if (count == 0 || count >= MAX_PATH) {
-        return "";
-    }
-
-    const std::string path = JoinPath(tempDir, std::string("KswordFrame3_0_") + fileName);
-    std::ofstream out(path.c_str(), std::ios::binary);
-    if (!out) {
-        return "";
-    }
-    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    return out ? path : "";
+ResourceBytes ReadResourceBytes(int id) {
+    const auto module = ::GetModuleHandleW(nullptr);
+    const auto resource = ::FindResourceW(module, MAKEINTRESOURCEW(id), RT_RCDATA);
+    if (!resource) return {};
+    const auto loaded = ::LoadResource(module, resource);
+    if (!loaded) return {};
+    return { static_cast<const unsigned char*>(::LockResource(loaded)),
+        static_cast<int>(::SizeofResource(module, resource)) };
 }
 
 // ResolveProjectAsset finds a resource file when running from the source tree or
@@ -593,11 +563,7 @@ KTitleBar::KTitleBar(int x, int y, int w, int h, const char* title, KTitleBarSty
       maximized_(false),
       hover_button_(Button::None),
       pressed_button_(Button::None),
-      title_(title ? title : "KswordFrame3.0"),
-      icon_image_(),
-      icon_scaled_(),
-      logo_image_(),
-      logo_scaled_() {
+      title_(title ? title : "KswordFrame3.0") {
     box(FL_NO_BOX);
     color(KThemeManager::instance().theme().windowBg);
 }
@@ -727,41 +693,32 @@ void KTitleBar::syncFromNativeWindow(int ownerWidth, bool maximized) {
     }
 }
 
-void KTitleBar::ensureImages() {
-    if (!icon_image_) {
-        std::string iconPath = ExtractResourceToTemp(IDR_KSWORD_APP_ICON_ICO, "app.ico");
-        if (iconPath.empty()) {
-            iconPath = ResolveProjectAsset(KSWORD_APP_ICON_FILE);
-        }
-        if (!iconPath.empty()) {
-            Fl_ICO_Image* rawIcon = new Fl_ICO_Image(iconPath.c_str());
-            if (rawIcon->fail()) {
-                delete rawIcon;
-            }
-            else {
-                icon_image_.reset(rawIcon);
-                icon_scaled_.reset(icon_image_->copy(kCaptionIconSize, kCaptionIconSize));
-            }
-        }
-    }
+namespace {
+// Share only the two small thumbnails across windows and transient dialogs.
+// The full-resolution decoders are released immediately after scaling.
+std::unique_ptr<Fl_Image> CaptionIcon() {
+    const auto bytes = ReadResourceBytes(IDR_KSWORD_APP_ICON_ICO);
+    const auto path = bytes.data ? std::string() : ResolveProjectAsset(KSWORD_APP_ICON_FILE);
+    if (!bytes.data && path.empty()) return {};
+    Fl_ICO_Image icon(bytes.data ? "app.ico" : path.c_str(), -1, bytes.data, bytes.size);
+    if (icon.fail()) return {};
+    return std::unique_ptr<Fl_Image>(icon.copy(kCaptionIconSize, kCaptionIconSize));
+}
 
-    if (!logo_image_) {
-        std::string logoPath = ExtractResourceToTemp(IDR_KSWORD_APP_LOGO_PNG, "app_logo.png");
-        if (logoPath.empty()) {
-            logoPath = ResolveProjectAsset(KSWORD_APP_LOGO_FILE);
-        }
-        if (!logoPath.empty()) {
-            Fl_PNG_Image* rawLogo = new Fl_PNG_Image(logoPath.c_str());
-            if (rawLogo->fail()) {
-                delete rawLogo;
-            }
-            else {
-                logo_image_.reset(rawLogo);
-                const int targetWidth = std::max(120, std::min(260, rawLogo->data_w() * kLogoTargetHeight / std::max(1, rawLogo->data_h())));
-                logo_scaled_.reset(logo_image_->copy(targetWidth, kLogoTargetHeight));
-            }
-        }
+std::unique_ptr<Fl_Image> CaptionLogo() {
+    const auto bytes = ReadResourceBytes(IDR_KSWORD_APP_LOGO_PNG);
+    std::unique_ptr<Fl_PNG_Image> logo;
+    if (bytes.data) {
+        logo.reset(new Fl_PNG_Image(nullptr, bytes.data, bytes.size));
+    } else {
+        const auto path = ResolveProjectAsset(KSWORD_APP_LOGO_FILE);
+        if (path.empty()) return {};
+        logo.reset(new Fl_PNG_Image(path.c_str()));
     }
+    if (logo->fail()) return {};
+    const int width = std::max(120, std::min(260, logo->data_w() * kLogoTargetHeight / std::max(1, logo->data_h())));
+    return std::unique_ptr<Fl_Image>(logo->copy(width, kLogoTargetHeight));
+}
 }
 
 void KTitleBar::drawBackground() {
@@ -803,29 +760,34 @@ void KTitleBar::drawBackground() {
 }
 
 void KTitleBar::drawBrand() {
-    ensureImages();
+    static const auto icon = CaptionIcon();
 
     const int iconX = x() + 14;
     const int iconY = y() + (h() - kCaptionIconSize) / 2;
-    if (icon_scaled_) {
-        icon_scaled_->draw(iconX, iconY);
+    if (icon) {
+        icon->draw(iconX, iconY);
     }
     else {
         drawFallbackIcon(iconX, iconY, kCaptionIconSize);
     }
 
     const int logoX = iconX + kCaptionIconSize + 12;
-    if (logo_scaled_) {
-        const int logoY = y() + (h() - logo_scaled_->h()) / 2;
-        logo_scaled_->draw(logoX, logoY);
-        return;
+    if (style_ != KTitleBarStyle::Plain) {
+        static const auto logo = CaptionLogo();
+        if (logo) {
+            const int logoY = y() + (h() - logo->h()) / 2;
+            logo->draw(logoX, logoY);
+            return;
+        }
     }
 
     const KTheme& theme = KThemeManager::instance().theme();
     const bool onAccent = style_ == KTitleBarStyle::Solid || style_ == KTitleBarStyle::Trapezoid;
     fl_color(onAccent ? FL_WHITE : theme.text);
     fl_font(FL_HELVETICA_BOLD, 14);
-    fl_draw(title_.c_str(), logoX, y(), std::max(120, w() / 3), h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    const int available = x() + w() - logoX - kCaptionButtonWidth * (show_maximize_ ? 3 : 2) - 8;
+    if (available > 0) fl_draw(title_.c_str(), logoX, y(), available, h(),
+        FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
 }
 
 void KTitleBar::drawButton(Button button) {

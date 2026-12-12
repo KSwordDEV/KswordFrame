@@ -57,6 +57,8 @@ int RunMemoryTest() {
 }
 
 int RunWindowTest(Fl_Window* window) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::printf("Checking window geometry and pixels\n");
     HWND hwnd = fl_win32_xid(window);
     if (!hwnd) {
         std::printf("No HWND for shown window\n");

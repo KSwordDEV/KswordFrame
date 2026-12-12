@@ -34,6 +34,7 @@
 #include "Fl_Toggle_Button.H"
 #include "Fl_Value_Input.H"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -433,7 +434,6 @@ private:
     struct ContextMenuBinding {
         ContextMenuCallback callback;
         void* user_data;
-        ContextMenuBinding();
     };
 
 public:
@@ -496,7 +496,7 @@ public:
     void context_menu_position(int& x, int& y) const;
 
 private:
-    // Expands or shrinks backing vectors to match dimensions; returns no value.
+    // Synchronize dimensions without materializing empty cells.
     void ensure_size(int rows, int cols);
 
     // Invokes matching callbacks and returns true when one ran.
@@ -508,8 +508,8 @@ private:
 private:
     std::vector<std::string> col_labels_;
     std::vector<std::vector<std::string>> cells_;
-    std::vector<ContextMenuBinding> row_context_menu_callbacks_;
-    std::vector<std::vector<ContextMenuBinding>> cell_context_menu_callbacks_;
+    // Column -1 is a row callback. Only explicitly registered bindings exist.
+    std::map<std::pair<int, int>, ContextMenuBinding> context_menus_;
     int row_height_;
     int col_width_;
     int context_menu_x_;

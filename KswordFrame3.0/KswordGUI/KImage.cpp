@@ -7,6 +7,8 @@
 #include "Fl_Shared_Image.H"
 #include "fl_utf8.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cctype>
 #include <map>
@@ -42,11 +44,42 @@ struct KImageResourceCacheEntry {
     int width;
     int height;
     std::string error;
+    std::uint64_t last_use = 0;
+    std::uint64_t pixel_bytes = 0;
 };
 
 namespace {
-// ImageCache stores both successful and failed loads so repeated paths avoid I/O.
-using ImageCache = std::map<std::string, std::shared_ptr<KImageResourceCacheEntry>>;
+// Limit both pixel storage and metadata (including failed loads). Evicting
+// a cache reference never invalidates a view that still owns the resource.
+struct ImageCache {
+    using Entries = std::map<std::string, std::shared_ptr<KImageResourceCacheEntry>>;
+    Entries entries;
+    std::uint64_t bytes = 0;
+    std::uint64_t clock = 0;
+
+    void erase(Entries::iterator it) {
+        bytes -= it->second->pixel_bytes;
+        entries.erase(it);
+    }
+
+    void insert(const std::shared_ptr<KImageResourceCacheEntry>& entry) {
+        constexpr std::uint64_t budget = 32 * 1024 * 1024;
+        if (entry->shared_image) {
+            const auto* image = entry->shared_image;
+            entry->pixel_bytes = std::uint64_t(image->data_w()) * image->data_h() *
+                std::max(1, image->d());
+        }
+        if (entry->pixel_bytes > budget) return;
+        while (entries.size() >= 128 || bytes + entry->pixel_bytes > budget) {
+            const auto oldest = std::min_element(entries.begin(), entries.end(),
+                [](const auto& a, const auto& b) { return a.second->last_use < b.second->last_use; });
+            erase(oldest);
+        }
+        entry->last_use = ++clock;
+        entries.emplace(entry->path, entry);
+        bytes += entry->pixel_bytes;
+    }
+};
 
 // EmptyString returns a stable reference for empty path/error accessors.
 const std::string& EmptyString() {
@@ -270,13 +303,14 @@ std::shared_ptr<KImageResourceCacheEntry> GetOrLoadEntry(const std::string& path
     std::lock_guard<std::mutex> lock(CacheMutex());
 
     ImageCache& cache = Cache();
-    auto found = cache.find(path);
-    if (found != cache.end()) {
+    auto found = cache.entries.find(path);
+    if (found != cache.entries.end()) {
+        found->second->last_use = ++cache.clock;
         return found->second;
     }
 
     std::shared_ptr<KImageResourceCacheEntry> entry = LoadEntry(path);
-    cache[path] = entry;
+    cache.insert(entry);
     return entry;
 }
 } // namespace
@@ -362,15 +396,17 @@ Fl_Shared_Image* KImageResource::sharedImage() const {
 
 bool KImageResource::cached(const std::string& path) {
     std::lock_guard<std::mutex> lock(CacheMutex());
-    return Cache().find(path) != Cache().end();
+    return Cache().entries.count(path) != 0;
 }
 
 void KImageResource::removeFromCache(const std::string& path) {
     std::lock_guard<std::mutex> lock(CacheMutex());
-    Cache().erase(path);
+    auto& cache = Cache();
+    const auto it = cache.entries.find(path);
+    if (it != cache.entries.end()) cache.erase(it);
 }
 
 void KImageResource::clearCache() {
     std::lock_guard<std::mutex> lock(CacheMutex());
-    Cache().clear();
+    Cache() = ImageCache();
 }

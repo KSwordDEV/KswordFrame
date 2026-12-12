@@ -5,7 +5,6 @@
 #include "Fl_Image.H"
 #include "Fl_Window.H"
 
-#include <memory>
 #include <string>
 
 // KTitleBarStyle selects one of the four branded title-bar fills requested by
@@ -31,7 +30,6 @@ public:
     // callers use KInstallTitleBar() so existing content can be shifted safely.
     KTitleBar(int x, int y, int w, int h, const char* title, KTitleBarStyle style, bool showMaximize);
 
-    // Releases loaded FLTK image objects. No external pointers are owned.
     ~KTitleBar() override;
 
     // Draws the selected background, app icon/logo, bottom divider, and caption buttons.
@@ -78,9 +76,6 @@ private:
         Close
     };
 
-    // Loads embedded or project-local icon/logo images lazily; returns no value.
-    void ensureImages();
-
     // Draws the requested background fill over the full title-bar rectangle.
     void drawBackground();
 
@@ -118,10 +113,6 @@ private:
     Button hover_button_;
     Button pressed_button_;
     std::string title_;
-    std::unique_ptr<Fl_Image> icon_image_;
-    std::unique_ptr<Fl_Image> icon_scaled_;
-    std::unique_ptr<Fl_Image> logo_image_;
-    std::unique_ptr<Fl_Image> logo_scaled_;
 };
 
 // Returns the fixed custom title-bar height used when shifting window content.
