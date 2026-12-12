@@ -1,4 +1,5 @@
 #include "KOverlay.h"
+#include "KTitleBar.h"
 
 #include "KFLTK.h"
 
@@ -52,7 +53,11 @@ void KToast::setText(const char* text) { text_ = text ? text : ""; label(text_.c
 void KToast::setKind(KToastKind kind) { kind_ = kind; redraw(); }
 void KToast::setDuration(double seconds) { duration_ = std::max(0.0, seconds); redraw(); }
 void KToast::setAccentColor(Fl_Color color) { accent_color_ = color; redraw(); }
-void KToast::showAt(int root_x, int root_y, const char* text) { if (text) setText(text); position(root_x, root_y); show(); }
+void KToast::showAt(int root_x, int root_y, const char* text) {
+    if (text) setText(text);
+    KPositionPopup(*this, root_x, root_y);
+    show();
+}
 
 void KToast::draw() {
     const KTheme& t = KThemeManager::instance().theme(); const Fl_Color accent = SemanticColor(kind_, accent_color_);
@@ -67,7 +72,7 @@ KTooltip::KTooltip(int x, int y, int w, int h, const char* label)
 }
 
 void KTooltip::setText(const char* text) { text_ = text ? text : ""; label(text_.c_str()); redraw(); }
-void KTooltip::showAt(int root_x, int root_y) { position(root_x, root_y); show(); }
+void KTooltip::showAt(int root_x, int root_y) { KPositionPopup(*this, root_x, root_y); show(); }
 
 void KTooltip::draw() {
     const KTheme& t = KThemeManager::instance().theme();
@@ -83,7 +88,7 @@ KPopover::KPopover(int x, int y, int w, int h, const char* label)
 
 void KPopover::setTitle(const char* text) { title_ = text ? text : ""; label(title_.c_str()); redraw(); }
 void KPopover::setContent(const char* text) { content_ = text ? text : ""; redraw(); }
-void KPopover::showAt(int root_x, int root_y) { position(root_x, root_y); show(); }
+void KPopover::showAt(int root_x, int root_y) { KPositionPopup(*this, root_x, root_y); show(); }
 
 void KPopover::draw() {
     const KTheme& t = KThemeManager::instance().theme();
@@ -101,7 +106,13 @@ void KModalDialog::setTitle(const char* text) { title_ = text ? text : ""; label
 void KModalDialog::setMessage(const char* text) { message_ = text ? text : ""; redraw(); }
 void KModalDialog::setPrimaryText(const char* text) { primary_text_ = text ? text : ""; redraw(); }
 void KModalDialog::setSecondaryText(const char* text) { secondary_text_ = text ? text : ""; redraw(); }
-int KModalDialog::runModal() { result_ = -1; show(); while (shown()) Fl::wait(); return result_; }
+int KModalDialog::runModal() {
+    result_ = -1;
+    KPositionPopup(*this, x(), y());
+    show();
+    while (shown()) Fl::wait();
+    return result_;
+}
 int KModalDialog::result() const { return result_; }
 
 void KModalDialog::draw() {
@@ -131,7 +142,7 @@ KDrawer::KDrawer(int x, int y, int w, int h, const char* label)
 void KDrawer::setTitle(const char* text) { title_ = text ? text : ""; label(title_.c_str()); redraw(); }
 void KDrawer::setContent(const char* text) { content_ = text ? text : ""; redraw(); }
 void KDrawer::setSide(KDrawerSide side) { side_ = side; redraw(); }
-void KDrawer::showDrawer() { show(); }
+void KDrawer::showDrawer() { KPositionPopup(*this, x(), y()); show(); }
 void KDrawer::hideDrawer() { hide(); }
 
 void KDrawer::draw() {
@@ -218,7 +229,14 @@ int KContextMenu::selectedIndex() const { return selected_index_; }
 
 int KContextMenu::popup(int root_x, int root_y) {
     selected_index_ = -1; const int menu_h = std::max(row_height_, static_cast<int>(items_.size()) * row_height_ + 2);
-    resize(root_x, root_y, w(), menu_h); set_modal(); show(); Fl::grab(this); while (shown()) Fl::wait(); Fl::grab(nullptr); return selected_index_;
+    size(w(), menu_h);
+    KPositionPopup(*this, root_x, root_y);
+    set_modal();
+    show();
+    Fl::grab(this);
+    while (shown()) Fl::wait();
+    Fl::grab(nullptr);
+    return selected_index_;
 }
 
 void KContextMenu::draw() {

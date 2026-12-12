@@ -934,6 +934,10 @@ bool KInstallTitleBar(Fl_Window* window, KTitleBarStyle style, bool showMaximize
     window->resizable(previousResizable);
     window->init_sizes();
     KThemeManager::instance().ApplyTo(bar);
+    // 先为标题栏留出高度，再计算首次显示位置。后续重绘和恢复窗口不重新定位。
+    if (!window->shown() && !window->parent() && !window->x() && !window->y()) {
+        KCenterWindow(*window);
+    }
     window->redraw();
     return true;
 }

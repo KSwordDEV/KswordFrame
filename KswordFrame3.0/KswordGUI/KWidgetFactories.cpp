@@ -1,4 +1,4 @@
-#include "KWidgets.h"
+﻿#include "KWidgets.h"
 #include "KTitleBar.h"
 
 #include "KFLTK.h"
@@ -116,43 +116,36 @@ Fl_Window* BestMessageOwnerWindow() {
     return nullptr;
 }
 
-void ClampToScreen(int& x, int& y, int w, int h, int probe_x, int probe_y) {
-    int screen_x = 0;
-    int screen_y = 0;
-    int screen_w = 0;
-    int screen_h = 0;
-    Fl::screen_xywh(screen_x, screen_y, screen_w, screen_h, probe_x, probe_y);
-    if (screen_w <= 0 || screen_h <= 0) {
-        return;
-    }
-    x = std::max(screen_x, std::min(x, screen_x + std::max(0, screen_w - w)));
-    y = std::max(screen_y, std::min(y, screen_y + std::max(0, screen_h - h)));
+// FLTK 的工作区与窗口坐标采用相同的逻辑像素，也支持主屏左侧的负坐标。
+void PlaceInWorkArea(Fl_Window& window, int screen, int x, int y) {
+    int left, top, width, height;
+    Fl::screen_work_area(left, top, width, height, screen);
+    window.position(std::clamp(x, left, left + std::max(0, width - window.w())),
+                    std::clamp(y, top, top + std::max(0, height - window.h())));
+}
 }
 
-void CenterDialogForKShowMessage(Fl_Window& dialog) {
-    if (Fl_Window* owner = BestMessageOwnerWindow()) {
-        const int center_x = owner->x_root() + owner->w() / 2;
-        const int center_y = owner->y_root() + owner->h() / 2;
-        int target_x = center_x - dialog.w() / 2;
-        int target_y = center_y - dialog.h() / 2;
-        ClampToScreen(target_x, target_y, dialog.w(), dialog.h(), center_x, center_y);
-        dialog.position(target_x, target_y);
-        return;
+void KCenterWindow(Fl_Window& window, Fl_Window* owner) {
+    if (!owner) owner = BestMessageOwnerWindow();
+    int x, y, w, h, screen;
+    if (owner != &window && IsUsableMessageOwner(owner)) {
+        x = owner->x_root();
+        y = owner->y_root();
+        w = owner->w();
+        h = owner->h();
+        screen = Fl::screen_num(x, y, w, h);
+    } else {
+        int mx, my;
+        Fl::get_mouse(mx, my);
+        screen = Fl::screen_num(mx, my);
+        Fl::screen_work_area(x, y, w, h, screen);
     }
-
-    int probe_x = 0;
-    int probe_y = 0;
-    Fl::get_mouse(probe_x, probe_y);
-    int screen_x = 0;
-    int screen_y = 0;
-    int screen_w = 0;
-    int screen_h = 0;
-    Fl::screen_xywh(screen_x, screen_y, screen_w, screen_h, probe_x, probe_y);
-    int target_x = screen_x + (screen_w - dialog.w()) / 2;
-    int target_y = screen_y + (screen_h - dialog.h()) / 2;
-    ClampToScreen(target_x, target_y, dialog.w(), dialog.h(), probe_x, probe_y);
-    dialog.position(target_x, target_y);
+    PlaceInWorkArea(window, screen, x + (w - window.w()) / 2, y + (h - window.h()) / 2);
 }
+
+void KPositionPopup(Fl_Window& popup, int x, int y) {
+    if (x == 0 && y == 0) KCenterWindow(popup);
+    else PlaceInWorkArea(popup, Fl::screen_num(x, y), x, y);
 }
 
 KButton* KCreateButton(int x, int y, int w, int h, const char* label, KButtonType type) {
@@ -524,7 +517,6 @@ void KShowMessage(const char* title, const char* message) {
     // Dialogs use the same custom caption implementation but hide maximize so
     // modal message geometry stays predictable and lightweight.
     KInstallTitleBar(&dialog, KTitleBarStyle::Fade, false);
-    CenterDialogForKShowMessage(dialog);
     dialog.show();
     KApplyWindowIcon(&dialog);
     while (dialog.shown()) {
@@ -547,16 +539,9 @@ int KShowPopupMenu(int x, int y, const std::vector<std::string>& items) {
 
     const int menu_width = max_label_width + padding_x * 2 + 20;
     const int menu_height = static_cast<int>(items.size()) * item_height;
-    int screen_x = 0;
-    int screen_y = 0;
-    int screen_w = 0;
-    int screen_h = 0;
-    Fl::screen_xywh(screen_x, screen_y, screen_w, screen_h, x, y);
-    x = std::max(screen_x, std::min(x, screen_x + screen_w - menu_width));
-    y = std::max(screen_y, std::min(y, screen_y + screen_h - menu_height));
-
     PopupMenuWindow menu_window(x, y, menu_width, menu_height);
     menu_window.border(0);
+    KPositionPopup(menu_window, x, y);
     // Transient popup: style it once without registering it for global refresh,
     // so its stack pointer can never dangle inside KThemeManager::RefreshAll().
     KThemeManager::instance().ApplyTo(&menu_window);

@@ -116,6 +116,12 @@ private:
 // Returns the fixed custom title-bar height used when shifting window content.
 int KTitleBarHeight();
 
+// 在所属窗口中央显示；无所属窗口时使用鼠标所在显示器的工作区。
+void KCenterWindow(Fl_Window& window, Fl_Window* owner = nullptr);
+
+// 将浮窗放在屏幕坐标 (x,y) 附近，避免越过工作区边界。传 (0,0) 自动居中。
+void KPositionPopup(Fl_Window& popup, int x, int y);
+
 // Installs a custom title bar into a top-level window. Input is the target
 // window, style, and maximize-button policy; output is true when installed or
 // updated. Existing children are shifted down exactly once.

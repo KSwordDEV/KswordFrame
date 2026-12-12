@@ -1,4 +1,5 @@
 #include "KNavigation.h"
+#include "KTitleBar.h"
 
 #include "KFLTK.h"
 
@@ -269,7 +270,13 @@ const std::string& KCommandPalette::query() const { return query_; }
 void KCommandPalette::setPlaceholder(const char* text) { placeholder_ = text ? text : ""; redraw(); }
 void KCommandPalette::setActiveIndex(int index) { active_index_ = ClampIndex(index, filteredIndexes().size()); redraw(); }
 int KCommandPalette::activeIndex() const { return active_index_; }
-int KCommandPalette::runModal() { selected_command_ = -1; show(); while (shown()) Fl::wait(); return selected_command_; }
+int KCommandPalette::runModal() {
+    selected_command_ = -1;
+    KPositionPopup(*this, x(), y());
+    show();
+    while (shown()) Fl::wait();
+    return selected_command_;
+}
 int KCommandPalette::selectedCommand() const { return selected_command_; }
 
 std::vector<int> KCommandPalette::filteredIndexes() const {
