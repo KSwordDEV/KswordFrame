@@ -7,6 +7,9 @@
 
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
+
+#pragma comment(lib, "dwmapi.lib")
 
 #include "KTitleBar.h"
 
@@ -436,7 +439,14 @@ LRESULT CALLBACK ChromeWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
 
-    if (message == WM_NCCALCSIZE && wParam == TRUE) {
+    if (message == WM_NCACTIVATE && !::IsIconic(hwnd)) {
+        // Let Windows update activation without painting a classic sizing
+        // frame over the outer client pixels.
+        return ::DefWindowProcW(hwnd, message, wParam, -1);
+    }
+
+    if (message == WM_NCCALCSIZE) {
+        // Both the RECT and NCCALCSIZE_PARAMS forms must keep the same bounds.
         // Keep the entire window as client area (frameless). WM_GETMINMAXINFO
         // constrains the maximized rect to the monitor work area, so returning 0
         // never overhangs the monitor or covers the taskbar.
@@ -530,6 +540,17 @@ void ConfigureNativeAppWindow(Fl_Window* window, HWND hwnd) {
 
     KEnsureAppUserModelID();
 
+    // Hide the compositor's border without giving up native resizing or
+    // snapping. Older systems only support the rendering-policy attribute.
+#ifdef DWMWA_COLOR_NONE
+    const COLORREF none = DWMWA_COLOR_NONE;
+    if (FAILED(::DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &none, sizeof(none))))
+#endif
+    {
+        const DWMNCRENDERINGPOLICY policy = DWMNCRP_DISABLED;
+        ::DwmSetWindowAttribute(hwnd, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
+    }
+
     // WS_MINIMIZEBOX/WS_MAXIMIZEBOX enable ShowWindow() minimize/maximize plus the
     // taskbar animations; WS_SYSMENU keeps the taskbar context menu. WS_THICKFRAME
     // must stay enabled even for a frameless window: Windows uses it to decide
@@ -544,7 +565,8 @@ void ConfigureNativeAppWindow(Fl_Window* window, HWND hwnd) {
     }
 
     LONG_PTR exStyle = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    LONG_PTR desiredExStyle = (exStyle & ~(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) | WS_EX_APPWINDOW;
+    LONG_PTR desiredExStyle = (exStyle & ~(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+        WS_EX_CLIENTEDGE | WS_EX_WINDOWEDGE | WS_EX_STATICEDGE | WS_EX_DLGMODALFRAME)) | WS_EX_APPWINDOW;
     if (desiredExStyle != exStyle) {
         ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, desiredExStyle);
     }
@@ -1015,8 +1037,9 @@ void KApplyWindowIcon(Fl_Window* window) {
         return;
     }
 
-    InstallChromeSubclass(window, hwnd);
-    ConfigureNativeAppWindow(window, hwnd);
+    if (FindInstalledTitleBar(window) && InstallChromeSubclass(window, hwnd)) {
+        ConfigureNativeAppWindow(window, hwnd);
+    }
 
     HINSTANCE instance = ::GetModuleHandleW(nullptr);
     HICON bigIcon = static_cast<HICON>(::LoadImageW(instance, MAKEINTRESOURCEW(IDI_KSWORD_APP_ICON), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR | LR_SHARED));

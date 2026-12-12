@@ -144,6 +144,7 @@
     <ClCompile Include="KswordWinAPICore\ksword.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="tests\LayoutTests.cpp" />
+    <ClCompile Include="tests\WindowTests.cpp" />
     <ClCompile Include="KswordGUI\KDataView.cpp" />
     <ClCompile Include="KswordGUI\KDock.cpp" />
     <ClCompile Include="KswordGUI\KIcon.cpp" />

@@ -40,6 +40,8 @@ int KswordSuppressFltkCtypeAssert(int reportType, char* message, int* returnValu
 void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow);
 int AsyncMain(const std::vector<std::string>& args);
 int RunLayoutTests();
+int RunMemoryTest();
+int RunWindowTest(Fl_Window* window);
 
 // main initializes the K theme layer, creates the FLTK window, then enters the event loop.
 int main(int argc, char** argv) {
@@ -59,6 +61,7 @@ int main(int argc, char** argv) {
 #endif
         return RunLayoutTests();
     }
+    if (argc == 2 && args[1] == "--memory-test") return RunMemoryTest();
     InitFlatThemeGlobal();
 
     // A double-buffered top-level window is what makes partial (child-only)
@@ -88,5 +91,9 @@ int main(int argc, char** argv) {
     window->show();
     KApplyWindowIcon(window);
 
-    return Fl::run();
+    const int result = argc == 2 && args[1] == "--window-test" ? RunWindowTest(window) : Fl::run();
+    KThemeManager::instance().UnregisterWindow(window);
+    window->hide();
+    delete window;
+    return result;
 }

@@ -637,6 +637,11 @@ KTextDisplay::KTextDisplay(int x, int y, int w, int h, const char* label)
     ApplyWidgetTextStyle(this);
 }
 
+KTextDisplay::~KTextDisplay() {
+    // FLTK must detach callbacks before the derived buffer member is destroyed.
+    buffer(nullptr);
+}
+
 void KTextDisplay::set_text(const char* text) {
     buffer_.text(text ? text : "");
 }

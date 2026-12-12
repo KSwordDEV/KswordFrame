@@ -288,6 +288,7 @@ class KTextDisplay : public Fl_Text_Display {
 public:
     // Creates a themed read-only text display backed by an owned buffer.
     KTextDisplay(int x, int y, int w, int h, const char* label = nullptr);
+    ~KTextDisplay() override;
 
     // Replaces the buffer content with the provided text; returns no value.
     void set_text(const char* text);
