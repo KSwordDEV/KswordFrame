@@ -4,6 +4,8 @@
 
 第一次使用时，在 Visual Studio 安装器中选择“使用 C++ 的桌面开发”，保留 MSVC v143、Windows SDK 和“用于 Windows 的 C++ CMake 工具”。首次构建会从仓库内的源码编译 FLTK，之后自动复用。无需下载静态库、配置环境变量或运行脚本。
 
+**本产品基于 KSword 修改，并非 KSword 官方版本。** [Win32 源码来源与修改记录](#源码来源与修改记录) · [原许可](KswordFrame3.0/KswordWinAPICore/LICENSE.KSword)
+
 ## 写一个窗口
 
 ```cpp
@@ -37,7 +39,7 @@ int main() {
 - [KswordGUI.props](KswordFrame3.0/KswordGUI.props) 由普通的 Visual C++ 工程导入。MSBuild 编译应用和框架，仅 [FLTK 1.4.4](third_party/fltk/README.md) 及其图像依赖由 CMake 构建和静态链接。生成文件集中在 `build` 下，默认 x64 版本输出在 `build/x64/Debug` 或 `build/x64/Release`。
 - 默认使用 GDI+。想减少启动内存，可在属性表里把 `KSwordGdiPlus` 的默认值从 `ON` 改为 `OFF` 并重新生成。GDI 模式保留双缓冲，斜线和圆弧会失去 GDI+ 抗锯齿效果。
 - [Resources](KswordFrame3.0/Resources) 中的 `app.ico` 用于系统图标。标题栏直接读取 24×24 的 `KSwordCaption.rgba` 和高度为 26 的 `KSwordLogo.rgba`。更换品牌图案时同步替换对应的 RGBA 像素文件。
-- [KswordWinAPICore](KswordFrame3.0/KswordWinAPICore) 采用 Ksword5.1 共享后端的通用 Win32 代码，提供句柄管理、系统错误文本、模块路径和管理员状态。路径、用户名和计算机名的窄字符串接口返回 UTF-8。
+- [KswordWinAPICore](KswordFrame3.0/KswordWinAPICore) 由本项目独立维护，MSBuild 直接编译目录内的源码。提供句柄管理、系统错误文本、模块路径和管理员状态。路径、用户名和计算机名的窄字符串接口返回 UTF-8。
 
 ## 主题系统
 
@@ -136,3 +138,9 @@ fatal << "fatal" << eol;
 ```
 
 全局对象：`dbg`、`info`、`warn`、`err`、`fatal`。日志会输出到控制台并归档到 `KswordARKEventEntry`，可用 `Snapshot()`、`Track(GUID)`、`Save(path)` 查询或导出。
+
+## 源码来源与修改记录
+
+2026-12-12，KSwordDEV/KswordFrame 在 KswordFrame3.0 中从 [KSword](https://github.com/KSwordDEV/KSword) 5.1 复制了 Win32 基础定义、句柄、错误文本、模块路径和管理员状态的源码。移植时调整了头文件路径、句柄重置、长路径处理和 UTF-8 接口。源码均在本仓库内，无需安装、检出或同步其他工程。
+
+版权所有 © 2026 KSword 贡献者及各相关著作权人。上述移植代码保留 [KSword Community Source License v1.6](KswordFrame3.0/KswordWinAPICore/LICENSE.KSword)。[本项目完整源码](https://github.com/KSwordDEV/KswordFrame) 包含构建所需的 [FLTK 及其许可](third_party/fltk/README.md)。
