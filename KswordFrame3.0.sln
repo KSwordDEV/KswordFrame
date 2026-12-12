@@ -5,6 +5,12 @@ VisualStudioVersion = 17.14.36915.13 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "KswordFrame3.0", "KswordFrame3.0\KswordFrame3.0.vcxproj", "{475E4426-6ED8-4231-9431-DF92B976691F}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "使用示例", "使用示例", "{09FE3498-DF12-4C49-96D0-9F12F7F6F58A}"
+	ProjectSection(SolutionItems) = preProject
+		examples\Showcase.cpp = examples\Showcase.cpp
+		examples\README.md = examples\README.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64

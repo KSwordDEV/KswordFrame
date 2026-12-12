@@ -81,7 +81,6 @@
     <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\KLog.cpp" />
     <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ksword.cpp" />
     <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.cpp" />
-    <ClCompile Include="KShowcasePages.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\KswordFrame3.0\KswordGUI.h" />
@@ -113,7 +112,6 @@
     <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.h" />
     <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Win32.h" />
     <ClInclude Include="..\KswordFrame3.0\resource.h" />
-    <ClInclude Include="KShowcasePages.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\KswordFrame3.0\KswordFrame3.0.rc" />

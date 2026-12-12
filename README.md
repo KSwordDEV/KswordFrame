@@ -23,7 +23,9 @@ int main() {
 }
 ```
 
-主工程只包含这个工具。打开 [examples/Showcase.vcxproj](examples/Showcase.vcxproj)，按 **F5** 运行完整示例。参照[中文组件索引](examples/README.md)可直接跳到每个页签的实现。
+在解决方案资源管理器中展开 **使用示例**，双击 [Showcase.cpp](examples/Showcase.cpp) 查看全部组件调用。文件开头的 [CreateComponentTable](examples/Showcase.cpp#L25) 演示了建表、填充数据、绑定整行和单元格右键菜单。
+
+示例独立于主程序。打开 [examples/Showcase.vcxproj](examples/Showcase.vcxproj)，按 **F5** 运行完整示例。参照[中文组件索引](examples/README.md)可直接跳到每个页签的实现。
 
 主窗口默认在鼠标所在显示器的工作区居中，子表单和对话框默认在当前窗口中央打开。使用自绘标题栏时，在窗口尺寸确定后、首次 `show()` 前可调用 `KCenterWindow(window)` 重新居中。弹层的 `(0, 0)` 表示自动定位，其他屏幕坐标会在越界时移回工作区。
 
