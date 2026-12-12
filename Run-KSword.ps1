@@ -3,15 +3,16 @@
 param(
     [Parameter(Position=0)]
     [string]$Source = (Join-Path $PSScriptRoot 'examples\Hello.cpp'),
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    [switch]$LowMemory
 )
 
 $ErrorActionPreference = 'Stop'
 $file = Get-Item -LiteralPath $Source
 if ($file.Extension -ne '.cpp') { throw 'Expected a .cpp file containing main().' }
 $lib = Join-Path $PSScriptRoot 'KswordFrame3.0\fltk\Release\lib'
-if (-not (Test-Path -LiteralPath (Join-Path $lib 'fltk.lib'))) {
-    throw "Missing the FLTK x64 Release libraries in $lib. See README.md."
+if ($LowMemory -or !(Test-Path -LiteralPath (Join-Path $lib 'fltk.lib'))) {
+    $lib = & (Join-Path $PSScriptRoot 'tools\Build-FLTK.ps1') -LowMemory:$LowMemory
 }
 
 $builder = Get-Command MSBuild.exe -ErrorAction SilentlyContinue
@@ -27,7 +28,8 @@ if ($builder) {
 }
 
 $solution = Join-Path $PSScriptRoot 'KswordFrame3.0.sln'
-& $msbuild $solution /nologo /m /v:minimal /p:Configuration=Release /p:Platform=x64 "/p:KSwordAppSource=$($file.FullName)"
+& $msbuild $solution /nologo /m /v:minimal /p:Configuration=Release /p:Platform=x64 `
+    "/p:KSwordAppSource=$($file.FullName)" "/p:KSwordFltkLibDir=$lib"
 if ($LASTEXITCODE -ne 0) { throw "MSBuild failed ($LASTEXITCODE)." }
 $app = Join-Path $PSScriptRoot "x64\Release\apps\$($file.BaseName).exe"
 if (-not (Test-Path -LiteralPath $app)) { throw "Missing application output $app" }

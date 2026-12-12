@@ -8,6 +8,7 @@
 #include "../KswordGUI/KForm.h"
 #include "../KswordGUI/KTitleBar.h"
 #include "fl_draw.H"
+#include "fl_utf8.h"
 #include <cstdio>
 #include <cstring>
 #include <typeinfo>
@@ -41,6 +42,32 @@ bool CheckFrame(HWND hwnd, const char* stage) {
         frame.bottom - client.bottom, probe.left - frame.left);
     return EqualRect(&frame, &client) && EqualRect(&frame, &probe) &&
         edge != CLR_INVALID && edge == accent && GetBValue(edge) > GetRValue(edge);
+}
+
+bool CheckGlyphWidths(Fl_Window* window) {
+    window->make_current();
+    auto* dc = static_cast<HDC>(fl_graphics_driver->gc());
+    if (!dc) return false;
+    // Exercise adjacent pages, identical offsets in different pages, the
+    // last BMP page and the uncached UTF-16 surrogate-pair path.
+    const unsigned glyphs[] = { 'i', 'W', 0x7f, 0x80, 0x3ff, 0x400, 0x4e69, 0x6587, 0xff57, 0xffff, 0x1f600 };
+    for (int size : { 17, 23 }) {
+        fl_font(FL_HELVETICA, size);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (unsigned cp : glyphs) {
+                const double width = fl_width(cp);
+                unsigned short text[4] = {};
+                const int length = fl_ucs_to_Utf16(cp, text, 4);
+                SIZE extent = {};
+                if (!GetTextExtentPoint32W(dc, reinterpret_cast<LPCWSTR>(text), length, &extent) ||
+                    width != static_cast<double>(extent.cx) / fl_graphics_driver->scale()) {
+                    std::printf("Glyph width mismatch for U+%04X at size %d\n", cp, size);
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 bool CheckPages(Fl_Window* window) {
@@ -130,6 +157,7 @@ int RunWindowTest(Fl_Window* window) {
     bool ok = CheckFrame(hwnd, "startup");
     std::printf("FLTK driver: %s\n", typeid(*fl_graphics_driver).name());
     std::printf("startup private KiB: %lld\n", PrivateKiB());
+    ok &= CheckGlyphWidths(window);
     ShowWindow(hwnd, SW_MAXIMIZE);
     ok &= CheckFrame(hwnd, "maximized") && IsZoomed(hwnd);
     ShowWindow(hwnd, SW_RESTORE);

@@ -1,0 +1,66 @@
+KSwordFrame changes to FLTK release-1.4.4, 2026-12-12.
+Use smaller lazy pages for the Win32 glyph width cache.
+Distributed under the GNU Library General Public License v2 as in FLTK's COPYING.
+https://github.com/fltk/fltk/blob/release-1.4.4/COPYING
+
+diff --git a/src/drivers/GDI/Fl_Font.H b/src/drivers/GDI/Fl_Font.H
+index d160c55..7dbb51d 100644
+--- a/src/drivers/GDI/Fl_Font.H
++++ b/src/drivers/GDI/Fl_Font.H
+@@ -29,3 +29,5 @@ public:
+   HFONT fid;
+-  int *width[64];
++  // Small pages keep sparse CJK text from allocating 4 KiB per touched block.
++  enum { page_size = 128, page_count = 65536 / page_size };
++  int *width[page_count];
+   TEXTMETRIC metr;
+diff --git a/src/drivers/GDI/Fl_GDI_Graphics_Driver_font.cxx b/src/drivers/GDI/Fl_GDI_Graphics_Driver_font.cxx
+index daf12d5..b3415ae 100644
+--- a/src/drivers/GDI/Fl_GDI_Graphics_Driver_font.cxx
++++ b/src/drivers/GDI/Fl_GDI_Graphics_Driver_font.cxx
+@@ -274,3 +274,3 @@ Fl_GDI_Font_Descriptor::Fl_GDI_Font_Descriptor(const char* name, Fl_Fontsize fsi
+   int i;
+-  memset(width, 0, 64 * sizeof(int*));
++  memset(width, 0, sizeof(width));
+ #if HAVE_GL
+@@ -289,3 +289,3 @@ Fl_GDI_Font_Descriptor::~Fl_GDI_Font_Descriptor() {
+   DeleteObject(fid);
+-  for (int i = 0; i < 64; i++) {
++  for (int i = 0; i < page_count; i++) {
+     if ( width[i] ) free(width[i]);
+@@ -387,3 +387,2 @@ double Fl_GDI_Graphics_Driver::width_unscaled(unsigned int c) {
+   Fl_GDI_Font_Descriptor *fl_fontsize = (Fl_GDI_Font_Descriptor*)font_descriptor();
+-  unsigned int r;
+   SIZE s;
+@@ -413,12 +412,12 @@ double Fl_GDI_Graphics_Driver::width_unscaled(unsigned int c) {
+   // in the basic multilingual plane
+-  r = (c & 0xFC00) >> 10;
+-  if (!fl_fontsize->width[r]) {
+-    fl_fontsize->width[r] = (int*) malloc(sizeof(int) * 0x0400);
+-    for (int i = 0; i < 0x0400; i++) fl_fontsize->width[r][i] = -1;
+-  } else {
+-    if ( fl_fontsize->width[r][c&0x03FF] >= 0 ) { // already cached
+-        return (double) fl_fontsize->width[r][c & 0x03FF];
+-    }
++  const unsigned n = Fl_GDI_Font_Descriptor::page_size;
++  int *&page = fl_fontsize->width[c / n];
++  const unsigned col = c % n;
++  if (!page) {
++    page = (int*) malloc(sizeof(int) * n);
++    if (page) for (unsigned i = 0; i < n; ++i) page[i] = -1;
++  } else if (page[col] >= 0) {
++    return (double)page[col];
+   }
+-  unsigned short ii = r * 0x400;
++  unsigned short ii = (unsigned short)c;
+   // The following code makes a best effort attempt to obtain a valid fl_gc.
+@@ -438,7 +437,6 @@ double Fl_GDI_Graphics_Driver::width_unscaled(unsigned int c) {
+   SelectObject(gc2, fl_fontsize->fid);
+-  ii += c &0x03FF;
+   GetTextExtentPoint32W(gc2, (WCHAR*)&ii, 1, &s);
+-  fl_fontsize->width[r][c&0x03FF] = s.cx;
++  if (page) page[col] = s.cx;
+   if (gc2 && gc2 != gc_) ReleaseDC(hWnd, gc2);
+-  return (double) fl_fontsize->width[r][c & 0x03FF];
++  return (double)s.cx;
+ }

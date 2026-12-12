@@ -4,7 +4,7 @@ KswordFrame3.0 是基于 FLTK 的轻量现代 GUI 封装层，公共控件统一
 
 ## 用一个源文件做表单
 
-在 Windows 上准备 Visual Studio C++ v143 工具集、Windows SDK 和 x64 Release 版 FLTK 1.4.4 静态库。仓库包含 FLTK 头文件，静态库目录由 Git 忽略。首次克隆后请把与项目匹配的 `fltk*.lib` 放在 `KswordFrame3.0/fltk/Release/lib`。
+在 Windows 上安装 Visual Studio 2022 的 C++ 桌面开发工具（v143 和 Windows SDK），确保 PowerShell 能找到 Git 和 CMake。首次运行会从 [FLTK 官方仓库](https://github.com/fltk/fltk/tree/release-1.4.4) 下载并编译 1.4.4，后续复用本地缓存。已有匹配的 x64 Release 静态库时，默认优先使用 `KswordFrame3.0/fltk/Release/lib`，可离线编译。
 
 在仓库根目录打开 PowerShell，运行 `.\Run-KSword.ps1` 即可编译并启动 [问候助手](examples/Hello.cpp)。完整代码如下。
 
@@ -32,6 +32,23 @@ int main() {
 - `form.text(value)` 返回单行文本，用 `setText()` 更新。文字过长时会被裁剪。
 - `form.button(label, callback)` 接受无参 lambda。控件指针由表单管理，请勿手动释放或在表单销毁后访问。
 - `form.run()` 显示窗口并运行事件循环。应用已有 FLTK 事件循环时用 `form.show()`，并保持表单对象存活。可用 `form.close()` 隐藏窗口。
+
+## 启动内存与绘制后端
+
+默认使用 GDI+。以表单为主的工具可以直接运行 `.\Run-KSword.ps1 -LowMemory`，或用 `.\Run-KSword.ps1 .\MyTool.cpp -LowMemory -BuildOnly` 只编译。这个选项将 FLTK 绘制后端切换到 GDI，仍保留双缓冲和系统文字测量。斜线、圆弧等图形会失去 GDI+ 抗锯齿效果。切换模式会重新链接同名程序。
+
+两种模式都在编译时从 `Resources/app.ico` 和 `Resources/app_logo.png` 生成窗口图标与标题栏缩略图。替换原图后重新构建即可。
+
+[构建脚本](tools/Build-FLTK.ps1) 校验 FLTK 提交 `9c70ea95a176933ffd575022d145c284d1fc9ef7`，把源码放在 `x64/fltk-1.4.4/src`。脚本编译的两种后端均应用[字宽缓存补丁](tools/fltk-1.4.4-small-width-cache.patch)，按每页 128 个字符分配缓存，减小中文界面使用少量分散字符时的开销。自备静态库保持原样。补丁遵循 [FLTK 的许可条款](https://github.com/fltk/fltk/blob/release-1.4.4/COPYING)。
+
+在 Visual Studio 开发者 PowerShell 中，可用同一套库测试完整演示。省略 `-LowMemory` 可构建带补丁的 GDI+ 版。Debug 构建需同时给脚本传入 `-Configuration Debug` 并调整 MSBuild 配置和程序路径。
+
+```powershell
+$lib = .\tools\Build-FLTK.ps1 -LowMemory
+msbuild KswordFrame3.0.sln /m /p:Platform=x64 /p:Configuration=Release "/p:KSwordFltkLibDir=$lib"
+.\x64\Release\KswordFrame3.0.exe --layout-test
+.\x64\Release\KswordFrame3.0.exe --window-test
+```
 
 ## 主题系统
 
@@ -115,7 +132,7 @@ msbuild KswordFrame3.0.sln /m /p:Platform=x64 /p:Configuration=Release
 .\x64\Release\KswordFrame3.0.exe --layout-test
 ```
 
-另有两项独立检查。`--memory-test` 测量 2 万行、50 列的表格在空表和写入 2,000 个值时增加的进程私有内存。`--window-test` 会短暂显示窗口，检查原生边框、缩放热区、标签页按需加载、表单回调和滚动，然后自动退出。
+另有两项独立检查。`--memory-test` 测量 2 万行、50 列的表格在空表和写入 2,000 个值时增加的进程私有内存。`--window-test` 会短暂显示演示窗口，输出绘制后端及启动私有内存，核对 GDI 字宽、原生边框、缩放热区、标签页按需加载、表单回调和滚动，然后自动退出。
 
 ## Dock 系统
 
