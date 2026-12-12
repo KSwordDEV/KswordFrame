@@ -5,8 +5,12 @@
 #undef COLOR_BACKGROUND
 
 #include "../KswordGUI/KWidgets.h"
+#include "../KswordGUI/KForm.h"
+#include "../KswordGUI/KTitleBar.h"
+#include "fl_draw.H"
 #include <cstdio>
 #include <cstring>
+#include <typeinfo>
 
 extern HWND fl_win32_xid(const Fl_Window* window);
 
@@ -38,6 +42,65 @@ bool CheckFrame(HWND hwnd, const char* stage) {
     return EqualRect(&frame, &client) && EqualRect(&frame, &probe) &&
         edge != CLR_INVALID && edge == accent && GetBValue(edge) > GetRValue(edge);
 }
+
+bool CheckPages(Fl_Window* window) {
+    auto* root = window->child(0)->as_group();
+    if (!root) return false;
+    KTabs* tabs = nullptr;
+    for (int i = 0; i < root->children() && !tabs; ++i)
+        tabs = dynamic_cast<KTabs*>(root->child(i));
+    if (!tabs || tabs->children() != 10) return false;
+    bool ok = true;
+    for (int i = 1; i < tabs->children(); ++i) {
+        auto* page = tabs->child(i)->as_group();
+        if (!page || page->children()) return false;
+        tabs->value(page);
+        Fl::check();
+        auto* content = page->child(0);
+        if (!content) return false;
+        ok &= content->w() == page->w() && content->h() == page->h();
+        tabs->value(tabs->child(0));
+        tabs->value(page);
+        ok &= page->children() == 1 && page->child(0) == content;
+    }
+    tabs->value(tabs->child(0));
+    std::printf("On-demand tab creation and reuse: %s\n", ok ? "passed" : "failed");
+    return ok;
+}
+
+bool CheckForm() {
+    Fl_Group* previous = Fl_Group::current();
+    KForm form("Quick start");
+    auto* input = form.input("Name", "Ada");
+    auto* output = form.text();
+    auto* check = form.checkBox("Greet", true);
+    auto* action = form.button("Send", [=] {
+        if (check->value()) output->setText(std::string("Hello ") + input->value());
+    });
+    form.show();
+    Fl::check();
+    auto* window = input->window();
+    if (!window || !window->shown() || Fl_Group::current() != previous) return false;
+    action->do_callback();
+    bool ok = output->label() && !std::strcmp(output->label(), "Hello Ada");
+    ok &= input->y() > KTitleBarHeight() && input->h() == 34 && input->w() == window->w() - 36;
+    ok &= output->y() > input->y() + input->h() && action->y() + action->h() <= window->h();
+    auto* panel = dynamic_cast<Fl_Scroll*>(input->parent()->parent());
+    if (!panel) return false;
+    for (int i = 0; i < 20; ++i) form.input("More");
+    Fl::check();
+    ok &= panel->scrollbar.visible() && input->w() + 36 + Fl::scrollbar_size() == window->w();
+    panel->scroll_to(0, 100);
+    Fl::check();
+    ok &= input->y() < KTitleBarHeight();
+    form.close();
+    form.show();
+    Fl::check();
+    ok &= window->shown() && input->h() == 34;
+    form.close();
+    std::printf("Form callbacks, layout and scrolling: %s\n", ok ? "passed" : "failed");
+    return ok;
+}
 }
 
 int RunMemoryTest() {
@@ -65,6 +128,7 @@ int RunWindowTest(Fl_Window* window) {
         return 1;
     }
     bool ok = CheckFrame(hwnd, "startup");
+    std::printf("FLTK driver: %s\n", typeid(*fl_graphics_driver).name());
     std::printf("startup private KiB: %lld\n", PrivateKiB());
     ShowWindow(hwnd, SW_MAXIMIZE);
     ok &= CheckFrame(hwnd, "maximized") && IsZoomed(hwnd);
@@ -77,6 +141,8 @@ int RunWindowTest(Fl_Window* window) {
     };
     ok &= hit(1, 100) == HTLEFT && hit(200, 20) == HTCAPTION;
     ok &= hit(frame.right - frame.left - 18, 20) == HTCLIENT;
+    ok &= CheckPages(window);
+    ok &= CheckForm();
     std::printf("Window test: %s\n", ok ? "passed" : "failed");
     return ok ? 0 : 1;
 }

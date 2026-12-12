@@ -9,7 +9,9 @@
 
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -405,6 +407,34 @@ Fl_Group* BuildImagePage() {
     return page;
 }
 
+// Keep inactive pages lightweight until first selection. Once built, the
+// page stays alive so navigating away preserves input, selection and docks.
+class DemoPage : public Fl_Group {
+public:
+    DemoPage(const char* label, std::function<Fl_Group*()> build)
+        : Fl_Group(kOuter, kTabBodyY, kContentW, kTabBodyH, label), build_(std::move(build)) {
+        end();
+        hide();
+    }
+
+    void show() override {
+        if (build_) {
+            auto* previous = Fl_Group::current();
+            begin();
+            auto* content = build_();
+            Fl_Group::current(previous);
+            build_ = {};
+            content->label(nullptr);
+            content->resize(x(), y(), w(), h());
+            KThemeManager::instance().ApplyTo(content);
+            init_sizes();
+        }
+        Fl_Group::show();
+    }
+private:
+    std::function<Fl_Group*()> build_;
+};
+
 // BuildMainTabs creates the top-level true tab widget. Input is DemoState for
 // callbacks; processing adds each page as a KTabs child and returns no value.
 void BuildMainTabs(DemoState* state) {
@@ -412,15 +442,18 @@ void BuildMainTabs(DemoState* state) {
     tabs->callback(OnTopTabChanged, state);
     tabs->begin();
     BuildOverviewPage();
-    BuildCoreTablePage(state);
-    KShowcasePages::CreateInputPage(kOuter, kTabBodyY, kContentW, kTabBodyH);
-    KShowcasePages::CreateNavigationPage(kOuter, kTabBodyY, kContentW, kTabBodyH);
-    KShowcasePages::CreateContainerPage(kOuter, kTabBodyY, kContentW, kTabBodyH);
-    KShowcasePages::CreateOverlayPage(kOuter, kTabBodyY, kContentW, kTabBodyH);
-    KShowcasePages::CreateDataPage(kOuter, kTabBodyY, kContentW, kTabBodyH);
-    KShowcasePages::CreateVisualPage(kOuter, kTabBodyY, kContentW, kTabBodyH);
-    BuildImagePage();
-    BuildDockPage();
+    new DemoPage("表格核心", [state] { return BuildCoreTablePage(state); });
+    const auto addPage = [](const char* title, Fl_Group* (*build)(int, int, int, int)) {
+        new DemoPage(title, [build] { return build(kOuter, kTabBodyY, kContentW, kTabBodyH); });
+    };
+    addPage("Input helpers", KShowcasePages::CreateInputPage);
+    addPage("Navigation", KShowcasePages::CreateNavigationPage);
+    addPage("Containers", KShowcasePages::CreateContainerPage);
+    addPage("Overlay", KShowcasePages::CreateOverlayPage);
+    addPage("Data", KShowcasePages::CreateDataPage);
+    addPage("Visual", KShowcasePages::CreateVisualPage);
+    new DemoPage("图像", BuildImagePage);
+    new DemoPage("Dock", BuildDockPage);
     tabs->end();
 }
 
