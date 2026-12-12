@@ -791,39 +791,36 @@ int KAccordion::handle(int event) {
 }
 
 KExpander::KExpander(int x, int y, int w, int h, const char* label)
-    : Fl_Group(x, y, w, h, label), text_(label ? label : ""), expanded_(true), header_height_(28) {
-    // Expander is a real container; child visibility follows expanded_.
-    box(FL_FLAT_BOX); resizable(this);
+    : KVBox(x, y, w, h, label), text_(label ? label : ""), expanded_(true), header_height_(28) {
+    margins_.top = header_height_ + 6;
 }
 
 void KExpander::setText(const char* text) { text_ = text ? text : ""; redraw(); }
-void KExpander::setExpanded(bool expanded) { expanded_ = expanded; layoutChildren(); redraw(); }
+void KExpander::setExpanded(bool expanded) { expanded_ = expanded; relayout(); }
 bool KExpander::expanded() const { return expanded_; }
 
-void KExpander::layoutChildren() {
-    for (int i = 0; i < children(); ++i) { expanded_ ? child(i)->show() : child(i)->hide(); if (expanded_) child(i)->resize(x() + 8, y() + header_height_ + 6, std::max(1, w() - 16), std::max(1, h() - header_height_ - 14)); }
+void KExpander::arrange(int x, int y, int w, int h) {
+    for (auto& item : items_) {
+        if (!expanded_ && item.widget->visible()) {
+            item.hidden_by_layout = true;
+            item.widget->hide();
+        } else if (expanded_ && item.hidden_by_layout) {
+            item.hidden_by_layout = false;
+            item.widget->show();
+        }
+    }
+    if (expanded_) KVBox::arrange(x, y, w, h);
 }
 
-void KExpander::draw() {
-    if (HasOnlyChildDamage(this)) {
-        // The header did not change; repaint only expanded children.
-        if (expanded_) {
-            draw_children();
-        }
-        return;
-    }
+void KExpander::drawFrame() {
     const KTheme& t = KThemeManager::instance().theme();
-    layoutChildren();
-    fl_color(t.panelBg);
-    fl_rectf(x(), y(), w(), h());
     DrawBorder(x(), y(), w(), h(), t.border);
+    const int height = std::min(header_height_, h() - 2);
+    if (w() <= 2 || height <= 0) return;
     fl_color(t.controlBg);
-    fl_rectf(x() + 1, y() + 1, w() - 2, header_height_);
-    DrawText(expanded_ ? "-" : "+", x() + 8, y(), 18, header_height_, t.primary, FL_ALIGN_CENTER);
-    DrawText(text_, x() + 30, y(), w() - 38, header_height_, t.text, FL_ALIGN_LEFT, kTitleFont);
-    if (expanded_) {
-        draw_children();
-    }
+    fl_rectf(x() + 1, y() + 1, w() - 2, height);
+    DrawText(expanded_ ? "-" : "+", x() + 8, y(), std::min(18, w() - 8), height, t.primary, FL_ALIGN_CENTER | FL_ALIGN_CLIP);
+    DrawText(text_, x() + 30, y(), w() - 38, height, t.text, FL_ALIGN_LEFT | FL_ALIGN_CLIP, kTitleFont);
 }
 
 int KExpander::handle(int event) { if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE && Fl::event_y() >= y() && Fl::event_y() < y() + header_height_) { setExpanded(!expanded_); do_callback(); return 1; } return Fl_Group::handle(event); }
@@ -862,16 +859,10 @@ void KScrollablePanel::setContentPadding(int padding) { padding_ = std::max(0, p
 void KScrollablePanel::setBackgroundColor(Fl_Color color) { background_color_ = color; redraw(); }
 
 void KScrollablePanel::draw() {
-    if (HasOnlyChildDamage(this)) {
-        // Scroll children repaint themselves; avoid filling the viewport over
-        // partially redrawn editors or table cells.
-        draw_children();
-        return;
-    }
     const KTheme& t = KThemeManager::instance().theme();
-    (void)padding_;
-    fl_color(background_color_ == FL_BACKGROUND_COLOR ? t.panelBg : background_color_);
-    fl_rectf(x(), y(), w(), h());
-    DrawBorder(x(), y(), w(), h(), t.border);
+    color(background_color_ == FL_BACKGROUND_COLOR ? t.panelBg : background_color_);
+    // Fl_Scroll clips damaged children to its viewport and owns scrollbar
+    // updates. Bypassing it or clearing the viewport breaks partial scrolls.
     Fl_Scroll::draw();
+    DrawBorder(x(), y(), w(), h(), t.border);
 }

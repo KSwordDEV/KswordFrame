@@ -1,6 +1,8 @@
 #include "../KswordGUI/KLayout.h"
 #include "../KswordGUI/KDock.h"
+#include "../KswordGUI/KNavigation.h"
 #include "Fl_Box.H"
+#include "fl_draw.H"
 
 #include <cstdio>
 
@@ -213,6 +215,70 @@ void TestDock() {
         CHECK(first->dockArea()->w() + last->dockArea()->w() == size);
     }
 }
+
+void TestContainers() {
+    KExpander section(0, 0, 100, 150);
+    auto* a = new Probe;
+    auto* hidden = new Probe;
+    auto* b = new Probe;
+    section.end();
+    hidden->hide();
+    section.layoutChildren();
+    CHECK(a->y() + a->h() < b->y() && Inside(b, &section));
+    section.setExpanded(false);
+    CHECK(!a->visible() && !b->visible());
+    section.resize(3, 2, 5, 12);
+    section.setExpanded(true);
+    CHECK(a->visible() && !hidden->visible() && b->visible());
+    CHECK(Inside(a, &section) && Inside(b, &section));
+
+    KCardGrid cards(10, 20, 342, 172);
+    cards.setColumns(3);
+    cards.setItems({ {"a"}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"} });
+    CHECK(Mouse(cards, FL_PUSH, 341, 181) && cards.activeIndex() == 5);
+    Mouse(cards, FL_PUSH, 341, 182);
+    Mouse(cards, FL_PUSH, 125, 40);
+    CHECK(cards.activeIndex() == 5);
+    CHECK(Mouse(cards, FL_PUSH, 131, 40) && cards.activeIndex() == 1);
+    cards.resize(0, 0, 90, 40);
+    CHECK(Mouse(cards, FL_PUSH, 70, 26) && cards.activeIndex() == 5);
+}
+
+bool PixelMatches(int x, int y, Fl_Color color) {
+    unsigned char rgb[3] = {};
+    unsigned char r, g, b;
+    Fl::get_color(color, r, g, b);
+    return fl_read_image(rgb, x, y, 1, 1) && rgb[0] == r && rgb[1] == g && rgb[2] == b;
+}
+
+void TestPainting() {
+    const Fl_Offscreen buffer = fl_create_offscreen(360, 200);
+    CHECK(buffer);
+    if (!buffer) return;
+    fl_begin_offscreen(buffer);
+    KCardGrid cards(10, 20, 342, 172);
+    cards.setItems({ {"a"}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"} });
+    cards.setAccentColor(FL_RED);
+    cards.setActiveIndex(5);
+    cards.draw();
+    CHECK(PixelMatches(243, 180, FL_RED));
+    CHECK(PixelMatches(243, 183, KThemeManager::instance().theme().panelBg));
+
+    KVBox column(0, 0, 210, 110);
+    auto* row = new KHBox(0, 0, 30, 20);
+    auto* a = new Probe;
+    auto* b = new Probe;
+    row->end();
+    column.end();
+    column.activate();
+    a->calls = b->calls = 0;
+    for (int i = 0; i < 10; ++i) column.draw();
+    CHECK(a->calls == 0 && b->calls == 0);
+    column.resize(5, 5, 230, 130);
+    CHECK(a->calls == 1 && b->calls == 1);
+    fl_end_offscreen();
+    fl_delete_offscreen(buffer);
+}
 }
 
 int RunLayoutTests() {
@@ -221,6 +287,8 @@ int RunLayoutTests() {
     TestGrid();
     TestSplitter();
     TestDock();
+    TestContainers();
+    TestPainting();
     std::printf("Layout tests: %d failures\n", failures);
     return failures ? 1 : 0;
 }

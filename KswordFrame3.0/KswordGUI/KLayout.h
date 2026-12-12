@@ -283,7 +283,7 @@ private:
 };
 
 // KExpander is a titled collapsible group container.
-class KExpander : public Fl_Group {
+class KExpander : public KVBox {
 public:
     // Creates an expander with title initialized from label.
     KExpander(int x, int y, int w, int h, const char* label = nullptr);
@@ -293,13 +293,11 @@ public:
     void setExpanded(bool expanded);
     // Returns true when content is visible.
     bool expanded() const;
-    // Lays out child content below the header and returns no value.
-    void layoutChildren();
-    // Paints header, shell, and children when expanded; returns no value.
-    void draw() override;
     // Handles header click toggle and returns FLTK event handling status.
     int handle(int event) override;
 private:
+    void arrange(int x, int y, int w, int h) override;
+    void drawFrame() override;
     std::string text_;
     bool expanded_;
     int header_height_;

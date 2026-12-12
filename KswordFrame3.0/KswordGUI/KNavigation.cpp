@@ -347,30 +347,99 @@ void KCardGrid::setColumns(int columns) { columns_ = std::max(1, columns); redra
 void KCardGrid::setGap(int gap) { gap_ = std::max(0, gap); redraw(); }
 void KCardGrid::setAccentColor(Fl_Color color) { accent_color_ = color; redraw(); }
 
+namespace {
+// Drawing and hit testing use the same pixel boundaries, including the
+// remainder when the content width is not divisible by the column count.
+struct CardGeometry {
+    int columns, gap, width, height;
+
+    CardGeometry(int w, int h, int count, int cols, int spacing) {
+        columns = std::max(1, cols);
+        const int rows = 1 + (count - 1) / columns;
+        const int gap_x = static_cast<int>(std::max(0, w - columns) / (columns + 1LL));
+        const int gap_y = static_cast<int>(std::max(0, h - rows) / (rows + 1LL));
+        gap = std::min({ spacing, gap_x, gap_y });
+        width = std::max(0, w - gap);
+        height = std::max(1, std::min(78, (h - gap) / rows - gap));
+    }
+
+    int edge(int col) const {
+        return static_cast<int>((1LL * col * width + columns - 1) / columns);
+    }
+};
+}
+
 int KCardGrid::cardAt(int mouse_x, int mouse_y) const {
     if (mouse_x < x() || mouse_x >= x() + w() || mouse_y < y() || mouse_y >= y() + h() || items_.empty()) return -1;
-    const int cols = std::max(1, columns_); const int card_w = std::max(1, (w() - gap_ * (cols + 1)) / cols); const int card_h = 78;
-    const int rel_x = mouse_x - x() - gap_, rel_y = mouse_y - y() - gap_; if (rel_x < 0 || rel_y < 0) return -1;
-    const int col = rel_x / (card_w + gap_), row = rel_y / (card_h + gap_); if (col < 0 || col >= cols || rel_x % (card_w + gap_) >= card_w || rel_y % (card_h + gap_) >= card_h) return -1;
-    const int index = row * cols + col; return index >= 0 && index < static_cast<int>(items_.size()) ? index : -1;
+    const CardGeometry g(w(), h(), static_cast<int>(items_.size()), columns_, gap_);
+    const int dx = mouse_x - x() - g.gap, dy = mouse_y - y() - g.gap;
+    if (dx < 0 || dy < 0 || !g.width) return -1;
+    const int column = static_cast<int>(1LL * dx * g.columns / g.width);
+    if (dx >= g.edge(column + 1) - g.gap || dy % (g.height + g.gap) >= g.height) return -1;
+    const long long index = 1LL * (dy / (g.height + g.gap)) * g.columns + column;
+    return index < static_cast<int>(items_.size()) ? static_cast<int>(index) : -1;
 }
 
 void KCardGrid::draw() {
-    const KTheme& t = KThemeManager::instance().theme(); const Fl_Color accent = ResolveAccent(accent_color_);
-    fl_push_clip(x(), y(), w(), h()); fl_color(t.panelBg); fl_rectf(x(), y(), w(), h()); DrawBorder(x(), y(), w(), h(), t.border);
-    if (items_.empty()) { DrawText("No cards", x(), y(), w(), h(), t.mutedText, FL_ALIGN_CENTER); fl_pop_clip(); return; }
-    const int cols = std::max(1, columns_); const int card_w = std::max(1, (w() - gap_ * (cols + 1)) / cols); const int card_h = 78;
-    for (int i = 0; i < static_cast<int>(items_.size()); ++i) { const int row = i / cols, col = i % cols; const int cx = x() + gap_ + col * (card_w + gap_), cy = y() + gap_ + row * (card_h + gap_); if (cy >= y() + h()) break;
-        const bool active = i == active_index_, hover = i == hover_index_ && items_[i].enabled; fl_color(active ? t.selection : (hover ? t.hover : t.controlBg)); fl_rectf(cx, cy, card_w, card_h); DrawBorder(cx, cy, card_w, card_h, active ? accent : t.border);
-        if (active) { fl_color(accent); fl_rectf(cx, cy, 4, card_h); } DrawText(items_[i].title, cx + 12, cy + 10, card_w - 24, 20, items_[i].enabled ? t.text : t.mutedText, FL_ALIGN_LEFT, kTitleFont);
-        DrawText(items_[i].subtitle, cx + 12, cy + 32, card_w - 24, 18, t.mutedText, FL_ALIGN_LEFT); DrawText(items_[i].meta, cx + 12, cy + card_h - 26, card_w - 24, 18, t.mutedText, FL_ALIGN_RIGHT); }
+    const KTheme& t = KThemeManager::instance().theme();
+    const Fl_Color accent = ResolveAccent(accent_color_);
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.panelBg);
+    fl_rectf(x(), y(), w(), h());
+    DrawBorder(x(), y(), w(), h(), t.border);
+    if (items_.empty()) {
+        DrawText("No cards", x(), y(), w(), h(), t.mutedText, FL_ALIGN_CENTER);
+        fl_pop_clip();
+        return;
+    }
+    const CardGeometry g(w(), h(), static_cast<int>(items_.size()), columns_, gap_);
+    for (int i = 0; i < static_cast<int>(items_.size()); ++i) {
+        const int row = i / g.columns, col = i % g.columns;
+        const int cx = x() + g.gap + g.edge(col);
+        const int cy = y() + g.gap + row * (g.height + g.gap);
+        const int width = g.edge(col + 1) - g.edge(col) - g.gap;
+        if (cy >= y() + h()) break;
+        if (width <= 0 || !fl_not_clipped(cx, cy, width, g.height)) continue;
+        const auto& item = items_[i];
+        const bool active = i == active_index_, hover = i == hover_index_ && item.enabled;
+        fl_color(active ? t.selection : (hover ? t.hover : t.controlBg));
+        fl_rectf(cx, cy, width, g.height);
+        DrawBorder(cx, cy, width, g.height, active ? accent : t.border);
+        if (active) {
+            fl_color(accent);
+            fl_rectf(cx, cy, std::min(4, width), g.height);
+        }
+        const int lines = g.height >= 60 ? 3 : (g.height >= 40 ? 2 : 1);
+        const int line_h = std::min(21, g.height / lines);
+        const int top = cy + (g.height - lines * line_h) / 2;
+        DrawText(item.title, cx + 12, top, width - 24, line_h, item.enabled ? t.text : t.mutedText,
+            FL_ALIGN_LEFT | FL_ALIGN_CLIP, kTitleFont);
+        if (lines >= 2) DrawText(item.subtitle, cx + 12, top + line_h, width - 24, line_h,
+            t.mutedText, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+        if (lines >= 3) DrawText(item.meta, cx + 12, top + 2 * line_h, width - 24, line_h,
+            t.mutedText, FL_ALIGN_RIGHT | FL_ALIGN_CLIP);
+    }
     fl_pop_clip();
 }
 
 int KCardGrid::handle(int event) {
-    if (event == FL_MOVE || event == FL_ENTER) { hover_index_ = cardAt(Fl::event_x(), Fl::event_y()); redraw(); return 1; }
-    if (event == FL_LEAVE) { hover_index_ = -1; redraw(); return 1; }
-    if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) { const int index = cardAt(Fl::event_x(), Fl::event_y()); if (index >= 0 && items_[index].enabled) { active_index_ = index; do_callback(); redraw(); return 1; } }
+    if (event == FL_MOVE || event == FL_ENTER || event == FL_LEAVE) {
+        const int hover = event == FL_LEAVE ? -1 : cardAt(Fl::event_x(), Fl::event_y());
+        if (hover_index_ != hover) {
+            hover_index_ = hover;
+            redraw();
+        }
+        return 1;
+    }
+    if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
+        const int index = cardAt(Fl::event_x(), Fl::event_y());
+        if (index >= 0 && items_[index].enabled) {
+            active_index_ = index;
+            redraw();
+            do_callback();
+            return 1;
+        }
+    }
     return Fl_Group::handle(event);
 }
 
