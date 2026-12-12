@@ -2,6 +2,7 @@
 /.vs/
 **/.vs/
 *.vcxproj.user
+*.aps
 *.suo
 *.VC.db
 *.VC.opendb

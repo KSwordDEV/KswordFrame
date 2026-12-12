@@ -38,7 +38,9 @@ int main() {
 ## 工程结构
 
 - [KswordGUI.h](KswordFrame3.0/KswordGUI.h) 是界面库的统一入口。控件、布局、主题和图像共用 [KFLTK.h](KswordFrame3.0/KswordGUI/KFLTK.h) 中的 FLTK 头文件。
-- [KswordGUI.props](KswordFrame3.0/KswordGUI.props) 由普通的 Visual C++ 工程导入。MSBuild 编译应用和框架，仅 [FLTK 1.4.4](third_party/fltk/README.md) 及其图像依赖由 CMake 构建和静态链接。生成文件集中在 `build` 下，默认 x64 版本输出在 `build/x64/Debug` 或 `build/x64/Release`。
+- 主工程和示例的源码、头文件与资源在各自的 `.vcxproj` 中直接列出。要用 JSON、设置、信号等辅助类，引入 `KswordHelper/KswordHelper.h`。辅助库的几何尺寸使用 `KGeometrySize`，GUI 布局保留 `KSize`。
+- [KswordGUI.props](KswordFrame3.0/KswordGUI.props) 提供共享构建设置。另建工程时，导入属性表后还需参照 [示例工程](examples/Showcase.vcxproj) 添加框架源码和资源。直接使用本解决方案无需额外配置。
+- MSBuild 编译应用和框架，仅 [FLTK 1.4.4](third_party/fltk/README.md) 及其图像依赖由 CMake 构建和静态链接。生成文件集中在 `build` 下，默认 x64 版本输出在 `build/x64/Debug` 或 `build/x64/Release`。
 - 默认使用 GDI+。想减少启动内存，可在属性表里把 `KSwordGdiPlus` 的默认值从 `ON` 改为 `OFF` 并重新生成。GDI 模式保留双缓冲，斜线和圆弧会失去 GDI+ 抗锯齿效果。
 - [Resources](KswordFrame3.0/Resources) 中的 `app.ico` 用于系统图标。标题栏直接读取 24×24 的 `KSwordCaption.rgba` 和高度为 26 的 `KSwordLogo.rgba`。更换品牌图案时同步替换对应的 RGBA 像素文件。
 - [KswordWinAPICore](KswordFrame3.0/KswordWinAPICore) 由本项目独立维护，MSBuild 直接编译目录内的源码。提供句柄管理、系统错误文本、模块路径和管理员状态。路径、用户名和计算机名的窄字符串接口返回 UTF-8。

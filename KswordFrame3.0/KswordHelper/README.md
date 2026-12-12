@@ -18,7 +18,7 @@ C++ standard library headers are used.
 - `KVariant`
   - Lightweight QVariant-style holder for bool, int64, double, string, JSON
     object, and JSON array.
-- `KPoint`, `KSize`, `KRect`
+- `KPoint`, `KGeometrySize`, `KRect`
   - GUI-independent integer geometry helpers.
 - `KSettings`
   - JSON-file backed settings with value, setValue, load, and save.
@@ -35,28 +35,10 @@ C++ standard library headers are used.
 a parent, it should be heap allocated or detached before either object is
 destroyed. Destroying a parent deletes all direct and nested children.
 
-## Integration files
+## Using the helpers
 
-The project file was intentionally not modified. Mainline integration should add:
-
-Headers:
-
-- `KswordFrame3.0\KswordHelper\KswordHelper.h`
-- `KswordFrame3.0\KswordHelper\KJson.h`
-- `KswordFrame3.0\KswordHelper\KString.h`
-- `KswordFrame3.0\KswordHelper\KVariant.h`
-- `KswordFrame3.0\KswordHelper\KGeometry.h`
-- `KswordFrame3.0\KswordHelper\KSettings.h`
-- `KswordFrame3.0\KswordHelper\KSignal.h`
-- `KswordFrame3.0\KswordHelper\KObject.h`
-
-Sources:
-
-- `KswordFrame3.0\KswordHelper\KJson.cpp`
-- `KswordFrame3.0\KswordHelper\KString.cpp`
-- `KswordFrame3.0\KswordHelper\KVariant.cpp`
-- `KswordFrame3.0\KswordHelper\KGeometry.cpp`
-- `KswordFrame3.0\KswordHelper\KSettings.cpp`
-- `KswordFrame3.0\KswordHelper\KObject.cpp`
-
-`KSignal.h` is template-only and does not need a `.cpp` file.
+Both Visual Studio projects include the helper sources. Include
+`KswordHelper/KswordHelper.h` to use them with `KswordGUI.h` or include
+an individual helper header. The geometry helper uses `KGeometrySize`
+(formerly `KSize`) to avoid a name collision with the GUI layout type
+`KSize`. For example, `KRect::size()` returns a `KGeometrySize`.

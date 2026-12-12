@@ -1,0 +1,85 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="KswordGUI"><UniqueIdentifier>{7074AC65-9C92-4F5D-BCD9-C39153D50560}</UniqueIdentifier></Filter>
+    <Filter Include="KswordHelper"><UniqueIdentifier>{4FCC5E57-C276-46C2-A18B-F11F0B041C9E}</UniqueIdentifier></Filter>
+    <Filter Include="KswordWinAPICore"><UniqueIdentifier>{EF42EA01-4C9E-4C79-85D2-8916AA9B1000}</UniqueIdentifier></Filter>
+    <Filter Include="Resources"><UniqueIdentifier>{FFF1A47B-A11D-494A-89DA-DF272E0498B2}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Showcase.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KDataView.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KDock.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KForm.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KIcon.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KImage.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KLayout.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KNavigation.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KOverlay.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KTable.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KTheme.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KTitleBar.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KVisual.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KWidgetFactories.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KWidgets.cpp"><Filter>KswordGUI</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KGeometry.cpp"><Filter>KswordHelper</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KJson.cpp"><Filter>KswordHelper</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KObject.cpp"><Filter>KswordHelper</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KSettings.cpp"><Filter>KswordHelper</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KString.cpp"><Filter>KswordHelper</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KVariant.cpp"><Filter>KswordHelper</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\AdminState.cpp"><Filter>KswordWinAPICore</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\Common.cpp"><Filter>KswordWinAPICore</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\KLog.cpp"><Filter>KswordWinAPICore</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ksword.cpp"><Filter>KswordWinAPICore</Filter></ClCompile>
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.cpp"><Filter>KswordWinAPICore</Filter></ClCompile>
+    <ClCompile Include="KShowcasePages.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KDataView.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KDock.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KFLTK.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KForm.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KIcon.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KImage.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KLayout.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KNavigation.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KOverlay.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KTheme.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KTitleBar.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KVisual.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KWidgets.h"><Filter>KswordGUI</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KGeometry.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KJson.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KObject.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KSettings.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KSignal.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KString.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KswordHelper.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KVariant.h"><Filter>KswordHelper</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\AdminState.h"><Filter>KswordWinAPICore</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Common.h"><Filter>KswordWinAPICore</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\KLog.h"><Filter>KswordWinAPICore</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ksword.h"><Filter>KswordWinAPICore</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.h"><Filter>KswordWinAPICore</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Win32.h"><Filter>KswordWinAPICore</Filter></ClInclude>
+    <ClInclude Include="..\KswordFrame3.0\resource.h"><Filter>Resources</Filter></ClInclude>
+    <ClInclude Include="KShowcasePages.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="..\KswordFrame3.0\KswordFrame3.0.rc"><Filter>Resources</Filter></ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\KswordFrame3.0\Resources\app_logo.png"><Filter>Resources</Filter></Image>
+    <Image Include="..\KswordFrame3.0\Resources\app.ico"><Filter>Resources</Filter></Image>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\KswordFrame3.0\KswordGUI.props"><Filter>KswordGUI</Filter></None>
+    <None Include="..\KswordFrame3.0\KswordHelper\README.md"><Filter>KswordHelper</Filter></None>
+    <None Include="..\KswordFrame3.0\KswordWinAPICore\LICENSE.KSword"><Filter>KswordWinAPICore</Filter></None>
+    <None Include="..\KswordFrame3.0\Resources\KSwordCaption.rgba"><Filter>Resources</Filter></None>
+    <None Include="..\KswordFrame3.0\Resources\KSwordLogo.rgba"><Filter>Resources</Filter></None>
+    <None Include="README.md" />
+  </ItemGroup>
+</Project>

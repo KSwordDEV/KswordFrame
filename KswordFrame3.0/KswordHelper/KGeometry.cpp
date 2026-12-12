@@ -38,51 +38,51 @@ bool KPoint::operator!=(const KPoint& other) const {
     return !(*this == other);
 }
 
-KSize::KSize()
+KGeometrySize::KGeometrySize()
     : m_width(0), m_height(0) {
 }
 
-KSize::KSize(int width, int height)
+KGeometrySize::KGeometrySize(int width, int height)
     : m_width(width), m_height(height) {
 }
 
-int KSize::width() const {
+int KGeometrySize::width() const {
     return m_width;
 }
 
-int KSize::height() const {
+int KGeometrySize::height() const {
     return m_height;
 }
 
-void KSize::setWidth(int width) {
+void KGeometrySize::setWidth(int width) {
     m_width = width;
 }
 
-void KSize::setHeight(int height) {
+void KGeometrySize::setHeight(int height) {
     m_height = height;
 }
 
-bool KSize::isEmpty() const {
+bool KGeometrySize::isEmpty() const {
     return m_width <= 0 || m_height <= 0;
 }
 
-bool KSize::isValid() const {
+bool KGeometrySize::isValid() const {
     return m_width >= 0 && m_height >= 0;
 }
 
-KSize KSize::expandedTo(const KSize& other) const {
-    return KSize(std::max(m_width, other.m_width), std::max(m_height, other.m_height));
+KGeometrySize KGeometrySize::expandedTo(const KGeometrySize& other) const {
+    return KGeometrySize(std::max(m_width, other.m_width), std::max(m_height, other.m_height));
 }
 
-KSize KSize::boundedTo(const KSize& other) const {
-    return KSize(std::min(m_width, other.m_width), std::min(m_height, other.m_height));
+KGeometrySize KGeometrySize::boundedTo(const KGeometrySize& other) const {
+    return KGeometrySize(std::min(m_width, other.m_width), std::min(m_height, other.m_height));
 }
 
-bool KSize::operator==(const KSize& other) const {
+bool KGeometrySize::operator==(const KGeometrySize& other) const {
     return m_width == other.m_width && m_height == other.m_height;
 }
 
-bool KSize::operator!=(const KSize& other) const {
+bool KGeometrySize::operator!=(const KGeometrySize& other) const {
     return !(*this == other);
 }
 
@@ -94,7 +94,7 @@ KRect::KRect(int x, int y, int width, int height)
     : m_x(x), m_y(y), m_width(width), m_height(height) {
 }
 
-KRect::KRect(const KPoint& topLeft, const KSize& size)
+KRect::KRect(const KPoint& topLeft, const KGeometrySize& size)
     : m_x(topLeft.x()), m_y(topLeft.y()), m_width(size.width()), m_height(size.height()) {
 }
 
@@ -134,8 +134,8 @@ KPoint KRect::topLeft() const {
     return KPoint(m_x, m_y);
 }
 
-KSize KRect::size() const {
-    return KSize(m_width, m_height);
+KGeometrySize KRect::size() const {
+    return KGeometrySize(m_width, m_height);
 }
 
 void KRect::setX(int x) {
@@ -159,7 +159,7 @@ void KRect::setTopLeft(const KPoint& point) {
     m_y = point.y();
 }
 
-void KRect::setSize(const KSize& size) {
+void KRect::setSize(const KGeometrySize& size) {
     m_width = size.width();
     m_height = size.height();
 }

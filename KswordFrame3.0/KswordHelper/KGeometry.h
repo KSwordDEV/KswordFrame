@@ -27,12 +27,12 @@ private:
     int m_y;
 };
 
-// KSize stores GUI-independent integer dimensions.
-class KSize {
+// KGeometrySize stores GUI-independent integer dimensions.
+class KGeometrySize {
 public:
     // Constructors initialize dimensions to zero or caller-provided values.
-    KSize();
-    KSize(int width, int height);
+    KGeometrySize();
+    KGeometrySize(int width, int height);
 
     // Accessors and mutators read or write dimensions.
     int width() const;
@@ -47,12 +47,12 @@ public:
     bool isValid() const;
 
     // expandedTo and boundedTo compare each dimension independently.
-    KSize expandedTo(const KSize& other) const;
-    KSize boundedTo(const KSize& other) const;
+    KGeometrySize expandedTo(const KGeometrySize& other) const;
+    KGeometrySize boundedTo(const KGeometrySize& other) const;
 
     // Equality operators compare width and height.
-    bool operator==(const KSize& other) const;
-    bool operator!=(const KSize& other) const;
+    bool operator==(const KGeometrySize& other) const;
+    bool operator!=(const KGeometrySize& other) const;
 
 private:
     // m_width and m_height are plain integer dimensions.
@@ -67,7 +67,7 @@ public:
     // Constructors initialize an empty rectangle or caller-provided geometry.
     KRect();
     KRect(int x, int y, int width, int height);
-    KRect(const KPoint& topLeft, const KSize& size);
+    KRect(const KPoint& topLeft, const KGeometrySize& size);
 
     // Accessors expose top-left, size, and exclusive edge coordinates.
     int x() const;
@@ -79,7 +79,7 @@ public:
     int right() const;
     int bottom() const;
     KPoint topLeft() const;
-    KSize size() const;
+    KGeometrySize size() const;
 
     // Mutators update individual fields or grouped values and return no value.
     void setX(int x);
@@ -87,7 +87,7 @@ public:
     void setWidth(int width);
     void setHeight(int height);
     void setTopLeft(const KPoint& point);
-    void setSize(const KSize& size);
+    void setSize(const KGeometrySize& size);
 
     // isEmpty treats non-positive width or height as empty.
     bool isEmpty() const;

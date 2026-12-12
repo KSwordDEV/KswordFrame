@@ -31,10 +31,4 @@
       <AdditionalDependencies>fltk_images$(FltkSuffix).lib;fltk$(FltkSuffix).lib;fltk_png$(FltkSuffix).lib;fltk_jpeg$(FltkSuffix).lib;fltk_z$(FltkSuffix).lib;comctl32.lib;wsock32.lib;gdiplus.lib;ole32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemGroup>
-    <ClCompile Include="$(KSwordRoot)KswordGUI\*.cpp" InProject="false" />
-    <ClCompile Include="$(KSwordRoot)KswordWinAPICore\*.cpp" InProject="false" />
-    <ClInclude Include="$(KSwordRoot)KswordGUI\*.h;$(KSwordRoot)KswordWinAPICore\*.h" InProject="false" />
-    <ResourceCompile Include="$(KSwordRoot)KswordFrame3.0.rc" InProject="false" />
-  </ItemGroup>
 </Project>
