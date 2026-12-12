@@ -1,4 +1,4 @@
-#pragma execution_character_set("utf-8")
+﻿#pragma execution_character_set("utf-8")
 
 #include <KswordGUI.h>
 #include "KShowcasePages.h"
@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,31 +23,27 @@ constexpr int kTabBodyY = 116;
 constexpr int kTabBodyH = 704;
 constexpr int kContentW = kDemoWidth - kOuter * 2;
 
-// DemoState stores callback targets owned by FLTK parent widgets. Inputs are
-// assigned while tab pages are built; callbacks observe them only, and no value
-// is returned from this state object.
+// 页面控件由 FLTK 管理；独立的 KForm 由主程序持有，避免回调结束时窗口被销毁。
 struct DemoState {
+    std::unique_ptr<KForm> form;
+    KInput* input = nullptr;
+    KChoice* choice = nullptr;
     KText* statusText = nullptr;
     KTextBox* noteEditor = nullptr;
     KTable* componentTable = nullptr;
 };
 
-// DemoWorkspace is the single resizable child of the top-level window. Inputs
-// are FLTK geometry values; processing delegates proportional resize to
-// Fl_Group, clamps tiny dimensions, and returns no custom value.
+// 主窗口只指定一个可伸缩子容器，页签和工具栏跟随容器缩放。
 class DemoWorkspace : public Fl_Group {
 public:
-    // Creates the root workspace. Callers add all child widgets through normal
-    // FLTK begin()/end(); ownership remains with the parent window tree.
+    // 分组构造后会成为当前父容器，用 end() 结束子控件的添加。
     DemoWorkspace(int x, int y, int w, int h)
         : Fl_Group(x, y, w, h) {
         box(FL_NO_BOX);
         resizable(this);
     }
 
-    // Resizes the root and requests repaint when geometry changes. Inputs are
-    // absolute FLTK geometry values, processing is proportional child resize,
-    // and there is no return value.
+    // 只有位置或尺寸真的改变时才需要重绘。
     void resize(int x, int y, int w, int h) override {
         const bool changed = x != this->x() || y != this->y() || w != this->w() || h != this->h();
         Fl_Group::resize(x, y, std::max(1, w), std::max(1, h));
@@ -56,43 +53,40 @@ public:
     }
 };
 
-// OnThemeToggle switches light/dark mode for all registered themed windows.
+// KThemeManager 管理已注册的窗口。一次调用即可切换全局深浅色。
 void OnThemeToggle(Fl_Widget*, void*) {
     KThemeManager::instance().ToggleMode();
 }
 
-// OnBlueTheme applies the default blue accent color and returns no value.
+// 主题色使用 RGB 分量，取值为 0 到 255。
 void OnBlueTheme(Fl_Widget*, void*) {
     KThemeManager::instance().SetPrimaryColor(0, 100, 251);
 }
 
-// OnGreenTheme applies a green accent color and returns no value.
 void OnGreenTheme(Fl_Widget*, void*) {
     KThemeManager::instance().SetPrimaryColor(22, 163, 74);
 }
 
-// OnPurpleTheme applies a purple accent color and returns no value.
 void OnPurpleTheme(Fl_Widget*, void*) {
     KThemeManager::instance().SetPrimaryColor(124, 58, 237);
 }
 
-// OnDialogDemo opens the framework modal message path. Inputs are ignored and
-// the function returns no value.
+// 仅需告知结果时，可直接调用 KShowMessage，窗口会在所属窗口中央出现。
 void OnDialogDemo(Fl_Widget*, void*) {
-    KShowMessage("Tabbed Showcase", "这是一个真正由 KTabs/Fl_Tabs 承载的示例程序。\n每个组件族都在独立 Tab 页里。");
+    KShowMessage("提示", "使用 KShowMessage 显示一条消息。\n需要用户确认时，请看“弹层”页。");
 }
 
-// OnAppendNote appends text into the editor page demo. Input data is DemoState;
-// processing mutates the text box and returns no value.
+// 回调的第二个参数就是注册时传入的 state，借此读取同页其他控件。
 void OnAppendNote(Fl_Widget*, void* data) {
     DemoState* state = static_cast<DemoState*>(data);
     if (state && state->noteEditor) {
-        state->noteEditor->append_text("追加一行内容；切换 Tab 后回来仍保留。\n");
+        const char* selected = state->choice->text();
+        std::string line = std::string(selected ? selected : "") + " · " + state->input->value() + "\n";
+        state->noteEditor->append_text(line.c_str());
     }
 }
 
-// OnClearNote clears the editor page demo. Input data is DemoState and there is
-// no return value.
+// clear_all 清空多行编辑器，保留控件本身。
 void OnClearNote(Fl_Widget*, void* data) {
     DemoState* state = static_cast<DemoState*>(data);
     if (state && state->noteEditor) {
@@ -100,8 +94,7 @@ void OnClearNote(Fl_Widget*, void* data) {
     }
 }
 
-// OnTopTabChanged receives the real KTabs widget and updates the header status
-// with the active child label. It returns no value.
+// KTabs::value() 返回当前页。copy_label 会复制文本，局部字符串销毁后依然有效。
 void OnTopTabChanged(Fl_Widget* widget, void* data) {
     KTabs* tabs = dynamic_cast<KTabs*>(widget);
     DemoState* state = static_cast<DemoState*>(data);
@@ -115,8 +108,7 @@ void OnTopTabChanged(Fl_Widget* widget, void* data) {
     state->statusText->redraw();
 }
 
-// PopulateComponentTable fills the component table with stable demo data. Input
-// is an existing KTable and the function returns no value.
+// 先设置行列数，再按从 0 开始的行号和列号写入表头和单元格。
 void PopulateComponentTable(KTable* table) {
     if (!table) {
         return;
@@ -136,7 +128,7 @@ void PopulateComponentTable(KTable* table) {
         { "核心控件", "完成", "KButton/KInput", "按钮、输入、选择、数值控件" },
         { "文本编辑", "完成", "KTextBox", "多行编辑、追加、清空" },
         { "表格", "完成", "KTable", "框架内置复制单元格/复制本行" },
-        { "真正 Tab", "重写", "KTabs", "顶层页面由 Fl_Tabs 管理" },
+        { "标签页", "完成", "KTabs", "首次选中时创建页面，切换后保留状态" },
         { "导航", "完成", "KSideNav", "面包屑、顶部/侧边导航、树" },
         { "容器", "完成", "KSection", "分组、卡片、检查器、折叠区" },
         { "布局", "完成", "KSplitterPane", "网格、盒式、分割布局" },
@@ -158,15 +150,13 @@ void PopulateComponentTable(KTable* table) {
     }
 }
 
-// FileExists receives a repository-relative path, checks basic readability, and
-// returns true only when an image resource can be opened.
+// 检查示例图片是否可读。
 bool FileExists(const std::string& path) {
     std::ifstream file(path.c_str(), std::ios::binary);
     return file.good();
 }
 
-// FindDemoImagePath searches stable resource locations for an image demo file
-// and returns an existing path or an empty string when the checkout has no image.
+// 从仓库根目录或项目目录启动时都能找到示例图片。
 std::string FindDemoImagePath() {
     const char* candidates[] = {
         "KswordFrame3.0\\Resources\\app_logo.png",
@@ -182,19 +172,34 @@ std::string FindDemoImagePath() {
     return "";
 }
 
-// BuildHeader creates the fixed title and theme controls above the tab strip.
-// Input is DemoState for status output; the function returns no value.
+// KPanel 用于分组。按钮通过 callback 绑定普通函数，也可以使用无捕获的 lambda。
 void BuildHeader(DemoState* state) {
     KPanel* header = KCreatePanel(kOuter, kHeaderY, kContentW, kHeaderH, nullptr);
     header->begin();
 
-    KText* title = KCreateText(36, 24, 330, 24, "KswordFrame3.0 - True Tab Showcase");
+    KText* title = KCreateText(36, 24, 330, 24, "KswordFrame 组件示例");
     title->labelfont(FL_HELVETICA_BOLD);
     title->labelsize(16);
 
     KBreadcrumb* breadcrumb = KCreateBreadcrumb(388, 24, 300, 28, nullptr);
     breadcrumb->setItems({ "Ksword", "GUI", "KTabs" });
     breadcrumb->setActiveIndex(2);
+
+    // 新开一张自动布局的表单。主窗口已经在运行事件循环，子表单只调用 show()。
+    auto* formButton = KCreateButton(694, 24, 96, 28, "简易表单", KBUTTON_LIGHT);
+    formButton->callback([](Fl_Widget*, void* data) {
+        auto& form = static_cast<DemoState*>(data)->form;
+        if (!form) {
+            form = std::make_unique<KForm>("简易表单");
+            auto* name = form->input("称呼", "朋友");
+            auto* greet = form->checkBox("添加问候语", true);
+            auto* output = form->text("单击下方按钮查看结果");
+            form->button("生成", [=] {
+                output->setText(std::string(greet->value() ? "你好，" : "") + name->value());
+            });
+        }
+        form->show();
+    }, state);
 
     KButton* darkButton = KCreateButton(802, 24, 84, 28, "深/浅", KBUTTON_LIGHT);
     darkButton->callback(OnThemeToggle);
@@ -214,58 +219,60 @@ void BuildHeader(DemoState* state) {
     header->end();
 }
 
-// BuildOverviewPage creates the first tab page and returns the created page.
-Fl_Group* BuildOverviewPage() {
+// 第一页立即创建。后面的页签第一次被选中时才分配控件。
+Fl_Group* BuildOverviewPage(KTabs* owner) {
     Fl_Group* page = new Fl_Group(kOuter, kTabBodyY, kContentW, kTabBodyH, "总览");
     page->box(FL_FLAT_BOX);
     page->color(KThemeManager::instance().theme().panelBg);
     page->begin();
 
-    KMetricCard* tabs = KCreateMetricCard(44, 150, 270, 106, "True tabs");
-    tabs->setValue("KTabs");
-    tabs->setTrend("top-level Fl_Tabs child pages", true);
-    KMetricCard* components = KCreateMetricCard(336, 150, 270, 106, "Components");
-    components->setValue("40+");
-    components->setTrend("grouped by tab", true);
-    components->setAccentColor(KThemeManager::instance().theme().success);
-    KMetricCard* dock = KCreateMetricCard(628, 150, 270, 106, "Dock");
-    dock->setValue("Live");
-    dock->setTrend("own tab with drag/drop", true);
-    dock->setAccentColor(KThemeManager::instance().theme().warning);
-    KMetricCard* theme = KCreateMetricCard(920, 150, 270, 106, "Theme");
-    theme->setValue("Live");
-    theme->setTrend("dark/light + accent", true);
+    // 指标卡由标题、主值和辅助信息组成。四张卡同时展示不同的强调色。
+    auto metric = [](int x, const char* title, const char* value, const char* note, Fl_Color color) {
+        auto* card = KCreateMetricCard(x, 150, 270, 108, title);
+        card->setValue(value);
+        card->setTrend(note, true);
+        card->setAccentColor(color);
+    };
+    const auto& theme = KThemeManager::instance().theme();
+    metric(44, "快速入门", "KForm", "点击上方简易表单", theme.primary);
+    metric(336, "数据编辑", "KTable", "右键复制单元格或整行", theme.success);
+    metric(628, "自动布局", "KGridLayout", "按行列排布控件", theme.warning);
+    metric(920, "停靠窗口", "KDockManager", "支持拖出和重新停靠", theme.primary);
 
-    KSectionHeader* header = KCreateSectionHeader(44, 290, 1146, 58, "示例程序已改成真正的 Tab 结构");
-    header->setSubtitle("上方页签是 KTabs/Fl_Tabs；每个组件族是一个独立 child page，不再使用侧边导航伪装页面。");
-    header->setActionText("True Tab");
+    auto* header = KCreateSectionHeader(44, 286, 1146, 58, "从一个小工具开始");
+    header->setSubtitle("上方页签按组件分类。单击下方卡片，直接跳转到对应示例。");
+    auto* notes = KCreateTextDisplay(44, 368, 420, 254, nullptr);
+    notes->set_text("建议阅读顺序\n\n"
+        "1. Main.cpp · 只写业务逻辑的简易表单\n\n"
+        "2. Showcase.cpp · 窗口、主题、表格、图片与停靠\n\n"
+        "3. KShowcasePages.cpp · 基础控件与布局\n\n"
+        "每个示例都在调用旁附有中文注释。");
 
-    KTextDisplay* notes = KCreateTextDisplay(44, 374, 540, 226, nullptr);
-    notes->set_text("现在的页面结构:\n"
-        "- 总览: 展示整体结构和入口。\n"
-        "- 表格: 核心表格、文本、输入控件。\n"
-        "- 导航/容器/覆盖/数据/可视化/输入: 来自 KShowcasePages 的独立页。\n"
-        "- Dock: DockManager 独占一页，方便测试 tab 拖出、回停靠、split。\n\n"
-        "这是真正意义上的 Tab: FLTK 根据当前选中的 child page 控制显示与隐藏。");
-
-    KCardGrid* map = KCreateCardGrid(614, 374, 576, 226, "Page map");
+    auto* map = KCreateCardGrid(488, 368, 702, 254, nullptr);
     map->setColumns(3);
     map->setItems({
-        { "表格", "KTable + editor + right-click copy", "Core", true },
-        { "导航", "Breadcrumb / side / top / tree", "Nav", true },
-        { "容器", "Section / card / inspector", "Layout", true },
-        { "覆盖", "Toast / mask / loading", "Popup", true },
-        { "数据", "List / property / chart", "Data", true },
-        { "Dock", "Dock tabify and split", "Dock", true }
+        { "基础", "按钮与进度联动", "01", true },
+        { "布局", "网格与分隔线", "02", true },
+        { "表格", "输入与追加文本", "03", true },
+        { "输入", "搜索与开关", "04", true },
+        { "导航", "树与命令面板", "05", true },
+        { "容器", "卡片与折叠区", "06", true }
     });
-    map->setActiveIndex(0);
+    // 总览占第 0 页，六张卡片依次对应第 1 到第 6 页。程序切页后手动触发状态更新。
+    map->callback([](Fl_Widget* sender, void* data) {
+        auto* tabs = static_cast<KTabs*>(data);
+        int index = static_cast<KCardGrid*>(sender)->activeIndex() + 1;
+        if (index > 0 && index < tabs->children()) {
+            tabs->value(tabs->child(index));
+            tabs->do_callback();
+        }
+    }, owner);
 
     page->end();
     return page;
 }
 
-// BuildCoreTablePage creates the core controls and KTable tab. Input is
-// DemoState for editor callbacks; the returned page is owned by KTabs.
+// 表格与文本编辑器放在两个面板内。用户输入和表格数据会保留到窗口关闭。
 Fl_Group* BuildCoreTablePage(DemoState* state) {
     Fl_Group* page = new Fl_Group(kOuter, kTabBodyY, kContentW, kTabBodyH, "表格核心");
     page->box(FL_FLAT_BOX);
@@ -276,23 +283,25 @@ Fl_Group* BuildCoreTablePage(DemoState* state) {
     tablePanel->begin();
     state->componentTable = KCreateTable(66, 190, 716, 318, "KTable");
     PopulateComponentTable(state->componentTable);
+    state->componentTable->set_builtin_copy_context_menu_enabled(true);
     tablePanel->end();
 
     KPanel* editorPanel = KCreatePanel(830, 150, 360, 392, "输入与文本");
     editorPanel->begin();
-    KInput* input = KCreateInput(854, 196, 220, 28, "Input:");
-    input->value("KInput in a real tab");
-    KChoice* choice = KCreateChoice(854, 240, 178, 28, "Choice:");
-    KChoiceSetItems(choice, { "Alpha", "Beta", "Gamma" }, 1);
+    state->input = KCreateInput(854, 196, 284, 28, "内容");
+    state->input->value("写入编辑器");
+    // 下拉框的最后一个参数是默认选择项的下标，1 表示第二项。
+    state->choice = KCreateChoice(854, 240, 178, 28, "分类");
+    KChoiceSetItems(state->choice, { "任务", "笔记", "提醒" }, 1);
     KButton* append = KCreateButton(1050, 240, 88, 28, "追加", KBUTTON_LIGHT);
     append->callback(OnAppendNote, state);
     KButton* clear = KCreateButton(1050, 276, 88, 28, "清空", KBUTTON_SIMPLE);
     clear->callback(OnClearNote, state);
-    state->noteEditor = KCreateTextBox(854, 320, 284, 150, "TextBox:");
+    state->noteEditor = KCreateTextBox(854, 320, 284, 150, "记录");
     state->noteEditor->append_text("这里是多行文本。\n切换 Tab 后再回来，内容仍在。\n");
     editorPanel->end();
 
-    KAlert* hint = KCreateAlert(44, 570, 1146, 70, "表格页用于验证输入、文本、表格在真实 Tab 内的重绘行为");
+    KAlert* hint = KCreateAlert(44, 570, 1146, 70, "修改右侧内容与分类，然后单击“追加”");
     hint->setKind(KAlertKind::Info);
     hint->setDescription("右键任意单元格显示“复制单元格/复制本行”；右键行头显示“复制本行”。");
 
@@ -300,8 +309,7 @@ Fl_Group* BuildCoreTablePage(DemoState* state) {
     return page;
 }
 
-// BuildDockPage creates the DockManager tab. Input is none; the returned page is
-// owned by KTabs and all dock contents are FLTK-owned children.
+// 先创建内容控件，再用 KDockWidget 包装，最后由 KDockManager 安排停靠关系。
 Fl_Group* BuildDockPage() {
     Fl_Group* page = new Fl_Group(kOuter, kTabBodyY, kContentW, kTabBodyH, "Dock");
     page->box(FL_FLAT_BOX);
@@ -309,7 +317,7 @@ Fl_Group* BuildDockPage() {
     page->begin();
 
     KSectionHeader* header = KCreateSectionHeader(44, 144, 1146, 58, "Dock 工作台");
-    header->setSubtitle("Dock 独占一个真正 Tab。拖区域 tab 可浮动，再拖回中心/边缘进行 tabify 或 split。");
+    header->setSubtitle("拖出标签可以浮动，拖回中心可以合并，拖到边缘可以拆分。");
     header->setActionText("Drag");
 
     KDockManager* dockManager = KCreateDockManager(44, 224, 1146, 450);
@@ -331,7 +339,7 @@ Fl_Group* BuildDockPage() {
     leftDock->setIconName("L");
 
     KTextBox* notes = KCreateTextBox(0, 0, 260, 120, "Notes");
-    notes->append_text("Bottom dock notes\n这里也是输入框重绘回归点。\n");
+    notes->append_text("底部笔记\n在这里输入内容，再试试拖动标签。\n");
     KDockWidget* bottomDock = KCreateDockWidget("拖我: 底部笔记", notes);
     bottomDock->setIconName("B");
 
@@ -341,7 +349,11 @@ Fl_Group* BuildDockPage() {
     rightDock->setIconName("P");
 
     dockManager->addDockWidget(KDockAreaPosition::Center, tableDock);
+    // tabifyDockWidget 把两个内容窗口合并到同一标签区。用 KDockArea 选中默认标签。
     dockManager->tabifyDockWidget(tableDock, centerDock);
+    if (KDockArea* center = dockManager->area(KDockAreaPosition::Center)) {
+        center->setActiveDockWidget(tableDock);
+    }
     dockManager->addDockWidget(KDockAreaPosition::Left, leftDock);
     dockManager->addDockWidget(KDockAreaPosition::Bottom, bottomDock);
     dockManager->addDockWidget(KDockAreaPosition::Right, rightDock);
@@ -350,8 +362,7 @@ Fl_Group* BuildDockPage() {
     return page;
 }
 
-// BuildImagePage creates the image-resource tab. Input is none; the returned
-// page contains KImageView, KImageResource status, and explanatory text.
+// KImageResource 负责加载与缓存，KImageView 负责绘制和展示错误状态。
 Fl_Group* BuildImagePage() {
     Fl_Group* page = new Fl_Group(kOuter, kTabBodyY, kContentW, kTabBodyH, "图像");
     page->box(FL_FLAT_BOX);
@@ -359,7 +370,7 @@ Fl_Group* BuildImagePage() {
     page->begin();
 
     KSectionHeader* header = KCreateSectionHeader(44, 144, 1146, 58, "图像资源组件");
-    header->setSubtitle("图像组件从旧示例中独立出来，避免和覆盖层、表格、Dock 混在同一屏。");
+    header->setSubtitle("用 KImageResource 加载图片，再交给 KImageView 等比显示。");
     header->setActionText("Image");
 
     const std::string imagePath = FindDemoImagePath();
@@ -370,7 +381,8 @@ Fl_Group* BuildImagePage() {
     if (!imagePath.empty()) {
         KImageResource resource = KImageResource::Load(imagePath);
         if (resource.valid()) {
-            imageView->setImagePath(imagePath.c_str());
+            // setResource 保留资源引用，函数返回后图像依然有效。
+            imageView->setResource(resource);
         }
         else {
             imageView->setLoadFailedText(resource.error().empty() ? "图片加载失败" : resource.error().c_str());
@@ -393,8 +405,8 @@ Fl_Group* BuildImagePage() {
         { "Owner", "FLTK parent tree" }
     });
     KTextDisplay* text = KCreateTextDisplay(846, 274, 310, 190, nullptr);
-    text->set_text("KImageView 负责绘制图片和空状态。\nKImageResource 负责资源加载与缓存状态。\n该页是真正的独立 Tab，可单独验证图像组件。");
-    KAlert* alert = KCreateAlert(518, 494, 638, 64, "图像页已从旧混排示例中拆出");
+    text->set_text("KImageView 负责绘制图片和空状态。\nKImageResource 负责资源加载与缓存状态。\nContain 会保持图片比例，完整展示原图。");
+    KAlert* alert = KCreateAlert(518, 494, 638, 64, "图片显示策略");
     alert->setKind(KAlertKind::Success);
     alert->setDescription("如果资源不存在，KImageView 会展示明确的空状态文本。");
     details->end();
@@ -403,8 +415,7 @@ Fl_Group* BuildImagePage() {
     return page;
 }
 
-// Keep inactive pages lightweight until first selection. Once built, the
-// page stays alive so navigating away preserves input, selection and docks.
+// 用工厂函数延迟创建页面。首次显示时恢复父分组并校正尺寸，之后重复使用同一个页面。
 class DemoPage : public Fl_Group {
 public:
     DemoPage(const char* label, std::function<Fl_Group*()> build)
@@ -431,23 +442,24 @@ private:
     std::function<Fl_Group*()> build_;
 };
 
-// BuildMainTabs creates the top-level true tab widget. Input is DemoState for
-// callbacks; processing adds each page as a KTabs child and returns no value.
+// KTabs 的直接子分组就是页签。每个分组的 label 为标题，end() 后才可添加下一页。
 void BuildMainTabs(DemoState* state) {
     KTabs* tabs = KCreateTabs(kOuter, kTabsY, kContentW, kTabsH, nullptr);
     tabs->callback(OnTopTabChanged, state);
     tabs->begin();
-    BuildOverviewPage();
-    new DemoPage("表格核心", [state] { return BuildCoreTablePage(state); });
+    BuildOverviewPage(tabs);
     const auto addPage = [](const char* title, Fl_Group* (*build)(int, int, int, int)) {
         new DemoPage(title, [build] { return build(kOuter, kTabBodyY, kContentW, kTabBodyH); });
     };
-    addPage("Input helpers", KShowcasePages::CreateInputPage);
-    addPage("Navigation", KShowcasePages::CreateNavigationPage);
-    addPage("Containers", KShowcasePages::CreateContainerPage);
-    addPage("Overlay", KShowcasePages::CreateOverlayPage);
-    addPage("Data", KShowcasePages::CreateDataPage);
-    addPage("Visual", KShowcasePages::CreateVisualPage);
+    addPage("基础", KShowcasePages::CreateBasicsPage);
+    addPage("布局", KShowcasePages::CreateLayoutPage);
+    new DemoPage("表格", [state] { return BuildCoreTablePage(state); });
+    addPage("输入", KShowcasePages::CreateInputPage);
+    addPage("导航", KShowcasePages::CreateNavigationPage);
+    addPage("容器", KShowcasePages::CreateContainerPage);
+    addPage("弹层", KShowcasePages::CreateOverlayPage);
+    addPage("数据", KShowcasePages::CreateDataPage);
+    addPage("可视化", KShowcasePages::CreateVisualPage);
     new DemoPage("图像", BuildImagePage);
     new DemoPage("Dock", BuildDockPage);
     tabs->end();
@@ -457,9 +469,15 @@ void BuildMainTabs(DemoState* state) {
 
 int main() {
     InitFlatThemeGlobal();
-    static DemoState state;
-    Fl_Double_Window window(kDemoWidth, kDemoHeight, "KswordFrame3.0 K GUI Demo");
+    // state 比主窗口活得更久，因此所有按钮回调都可以安全地访问它。
+    DemoState state;
+    Fl_Double_Window window(kDemoWidth, kDemoHeight, "KswordFrame 组件示例");
     SetWindowStyle(&window);
+    window.callback([](Fl_Widget* w, void* data) {
+        auto* state = static_cast<DemoState*>(data);
+        if (state->form) state->form->close();
+        w->hide();
+    }, &state);
     auto* workspace = new DemoWorkspace(0, 0, kDemoWidth, kDemoHeight);
     window.resizable(workspace);
     workspace->begin();
@@ -468,11 +486,17 @@ int main() {
     workspace->end();
     window.init_sizes();
     KThemeManager::instance().RefreshAll();
+    // KInstallTitleBar 创建 KTitleBar。标题栏会增加窗口高度，最终定位要使用新尺寸。
     KInstallTitleBar(&window, KTitleBarStyle::Trapezoid, true);
-    window.size_range(960, 640 + KTitleBarHeight());
+    int x, y, w, h;
+    Fl::screen_work_area(x, y, w, h);
+    window.size(std::min(window.w(), w - 48), std::min(window.h(), h - 48));
+    window.size_range(std::min(960, window.w()), std::min(640 + KTitleBarHeight(), window.h()));
+    KCenterWindow(window);
     window.end();
     window.show();
     KApplyWindowIcon(&window);
+    // 主程序只进入一次事件循环。退出后注销窗口，避免主题管理器继续持有它。
     const int result = Fl::run();
     KThemeManager::instance().UnregisterWindow(&window);
     return result;
