@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -319,7 +320,7 @@ int KTable::handle(int event) {
             redraw();
             return 1;
         }
-        if ((context == CONTEXT_CELL || context == CONTEXT_ROW_HEADER) && show_builtin_copy_context_menu(row, context == CONTEXT_CELL ? col : -1)) {
+        if ((context == CONTEXT_CELL || context == CONTEXT_ROW_HEADER) && show_default_context_menu(row, context == CONTEXT_CELL ? col : -1)) {
             redraw();
             return 1;
         }
@@ -332,6 +333,20 @@ void KTable::set_size(int rows_value, int cols_value) {
     row_height_all(row_height_);
     col_width_all(col_width_);
     redraw();
+}
+
+void KTable::add_row(std::vector<std::string> values) {
+    const int row = rows();
+    const int old_cols = cols();
+    ensure_size(row + 1, std::max(old_cols, static_cast<int>(values.size())));
+    row_height(row, row_height_);
+    for (int col = old_cols; col < cols(); ++col) col_width(col, col_width_);
+    cells_[row] = std::move(values);
+    redraw();
+}
+
+void KTable::add_menu_item(std::string label, std::function<void(int, int)> action) {
+    if (action) menu_items_.push_back({ std::move(label), std::move(action) });
 }
 
 void KTable::set_col_header_label(int col, const char* label) {
@@ -494,30 +509,29 @@ bool KTable::trigger_context_menu_callback(int row, int col) {
     return true;
 }
 
-bool KTable::show_builtin_copy_context_menu(int row, int col) {
-    if (!builtin_copy_context_menu_enabled_ || row < 0 || row >= rows()) {
+bool KTable::show_default_context_menu(int row, int col) {
+    if (row < 0 || row >= rows()) {
         return false;
     }
-
-    // Cells expose both copy actions. Row headers expose only row copy because
-    // there is no focused cell under the pointer.
-    if (col >= 0 && col < cols()) {
-        const int picked = KShowPopupMenu(context_menu_x_, context_menu_y_, { "复制单元格", "复制本行" });
-        if (picked == 0) {
-            copy_cell_to_clipboard(row, col);
-            return true;
-        }
-        if (picked == 1) {
-            copy_row_to_clipboard(row);
-            return true;
-        }
-        return true;
+    std::vector<std::string> labels;
+    for (const auto& item : menu_items_) labels.push_back(item.label);
+    const int custom = static_cast<int>(labels.size());
+    const bool cell = col >= 0 && col < cols();
+    if (builtin_copy_context_menu_enabled_) {
+        if (cell) labels.emplace_back("复制单元格");
+        labels.emplace_back("复制本行");
     }
-
-    const int picked = KShowPopupMenu(context_menu_x_, context_menu_y_, { "复制本行" });
-    if (picked == 0) {
+    if (labels.empty()) return false;
+    const int picked = KShowPopupMenu(context_menu_x_, context_menu_y_, labels);
+    if (picked < 0 || row >= rows()) return true;
+    if (picked < custom) {
+        // The action may register another menu item and reallocate menu_items_.
+        auto action = menu_items_[picked].action;
+        action(row, col);
+    } else if (cell && picked == custom) {
+        copy_cell_to_clipboard(row, col);
+    } else {
         copy_row_to_clipboard(row);
-        return true;
     }
     return true;
 }

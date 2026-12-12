@@ -132,10 +132,32 @@ KInput* KForm::input(const std::string& label, const std::string& initial) {
     return field;
 }
 
+KChoice* KForm::choice(const std::string& label, const std::vector<std::string>& items, int selected) {
+    if (!label.empty()) text(label);
+    auto* field = impl_->add<KChoice>(34, {});
+    KChoiceSetItems(field, items, selected);
+    return field;
+}
+
 KCheckBox* KForm::checkBox(const std::string& label, bool checked) {
     auto* box = impl_->add<KCheckBox>(28, label);
     box->value(checked);
     return box;
+}
+
+KProgressBar* KForm::progress(int maximum) {
+    auto* bar = impl_->add<KProgressBar>(16, {});
+    bar->maximum(static_cast<float>(std::max(1, maximum)));
+    return bar;
+}
+
+KTable* KForm::table(const std::vector<std::string>& headers, int height) {
+    auto* grid = impl_->add<KTable>(std::max(64, height), {});
+    grid->set_size(0, static_cast<int>(headers.size()));
+    for (int col = 0; col < grid->cols(); ++col) {
+        grid->set_col_header_label(col, headers[col].c_str());
+    }
+    return grid;
 }
 
 KButton* KForm::button(const std::string& label, std::function<void()> clicked) {

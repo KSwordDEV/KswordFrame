@@ -11,6 +11,7 @@
 
 #include "KFLTK.h"
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -430,6 +431,13 @@ public:
     // Resizes logical dimensions and backing data; returns no value.
     void set_size(int rows, int cols);
 
+    // Append one row without resetting existing column widths.
+    void add_row(std::vector<std::string> values);
+
+    // Available on current and future rows unless a cell or row callback overrides the menu.
+    // The callback receives zero-based row and column indices (-1 for a row header).
+    void add_menu_item(std::string label, std::function<void(int, int)> action);
+
     // Sets a column header label; returns no value.
     void set_col_header_label(int col, const char* label);
 
@@ -480,14 +488,18 @@ private:
     // Invokes matching callbacks and returns true when one ran.
     bool trigger_context_menu_callback(int row, int col);
 
-    // Shows the built-in copy menu and returns true when it handled the event.
-    bool show_builtin_copy_context_menu(int row, int col);
+    bool show_default_context_menu(int row, int col);
 
 private:
     std::vector<std::string> col_labels_;
     std::vector<std::vector<std::string>> cells_;
     // Column -1 is a row callback. Only explicitly registered bindings exist.
     std::map<std::pair<int, int>, ContextMenuBinding> context_menus_;
+    struct MenuItem {
+        std::string label;
+        std::function<void(int, int)> action;
+    };
+    std::vector<MenuItem> menu_items_;
     int row_height_;
     int col_width_;
     int context_menu_x_;
