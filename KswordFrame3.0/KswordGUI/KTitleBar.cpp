@@ -695,29 +695,31 @@ void KTitleBar::syncFromNativeWindow(int ownerWidth, bool maximized) {
 
 namespace {
 // Share only the two small thumbnails across windows and transient dialogs.
-// The full-resolution decoders are released immediately after scaling.
+// Resource data stays valid for the lifetime of the executable.
 std::unique_ptr<Fl_Image> CaptionIcon() {
-    const auto bytes = ReadResourceBytes(IDR_KSWORD_APP_ICON_ICO);
-    const auto path = bytes.data ? std::string() : ResolveProjectAsset(KSWORD_APP_ICON_FILE);
-    if (!bytes.data && path.empty()) return {};
-    Fl_ICO_Image icon(bytes.data ? "app.ico" : path.c_str(), -1, bytes.data, bytes.size);
+    const auto bytes = ReadResourceBytes(IDR_KSWORD_CAPTION_RGBA);
+    if (bytes.data && bytes.size == 4 * kCaptionIconSize * kCaptionIconSize) {
+        return std::make_unique<Fl_RGB_Image>(bytes.data, kCaptionIconSize, kCaptionIconSize, 4);
+    }
+    const auto path = ResolveProjectAsset(KSWORD_APP_ICON_FILE);
+    if (path.empty()) return {};
+    Fl_ICO_Image icon(path.c_str());
     if (icon.fail()) return {};
     return std::unique_ptr<Fl_Image>(icon.copy(kCaptionIconSize, kCaptionIconSize));
 }
 
 std::unique_ptr<Fl_Image> CaptionLogo() {
-    const auto bytes = ReadResourceBytes(IDR_KSWORD_APP_LOGO_PNG);
-    std::unique_ptr<Fl_PNG_Image> logo;
-    if (bytes.data) {
-        logo.reset(new Fl_PNG_Image(nullptr, bytes.data, bytes.size));
-    } else {
-        const auto path = ResolveProjectAsset(KSWORD_APP_LOGO_FILE);
-        if (path.empty()) return {};
-        logo.reset(new Fl_PNG_Image(path.c_str()));
+    const auto bytes = ReadResourceBytes(IDR_KSWORD_LOGO_RGBA);
+    constexpr int columnBytes = 4 * kLogoTargetHeight;
+    if (bytes.data && bytes.size > 0 && bytes.size % columnBytes == 0 && bytes.size <= 260 * columnBytes) {
+        return std::make_unique<Fl_RGB_Image>(bytes.data, bytes.size / columnBytes, kLogoTargetHeight, 4);
     }
-    if (logo->fail()) return {};
-    const int width = std::max(120, std::min(260, logo->data_w() * kLogoTargetHeight / std::max(1, logo->data_h())));
-    return std::unique_ptr<Fl_Image>(logo->copy(width, kLogoTargetHeight));
+    const auto path = ResolveProjectAsset(KSWORD_APP_LOGO_FILE);
+    if (path.empty()) return {};
+    Fl_PNG_Image logo(path.c_str());
+    if (logo.fail()) return {};
+    const int width = std::max(1, std::min(260, logo.data_w() * kLogoTargetHeight / std::max(1, logo.data_h())));
+    return std::unique_ptr<Fl_Image>(logo.copy(width, kLogoTargetHeight));
 }
 }
 

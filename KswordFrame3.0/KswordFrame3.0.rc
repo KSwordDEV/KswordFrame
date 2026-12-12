@@ -2,9 +2,8 @@
 
 // The first ICON resource becomes the executable shell icon used by Explorer,
 // Task Manager, and default Win32 window icon selection.
-IDI_KSWORD_APP_ICON ICON KSWORD_APP_ICON_FILE
+IDI_KSWORD_APP_ICON ICON "KSwordWindow.ico"
 
-// RCDATA copies keep the custom FLTK title bar self-contained at runtime; the
-// same files remain ordinary project assets so designers can replace them.
-IDR_KSWORD_APP_ICON_ICO RCDATA KSWORD_APP_ICON_FILE
-IDR_KSWORD_APP_LOGO_PNG RCDATA KSWORD_APP_LOGO_FILE
+// Build-WindowIcons.ps1 prepares the title bar at its actual display size.
+IDR_KSWORD_CAPTION_RGBA RCDATA "KSwordCaption.rgba"
+IDR_KSWORD_LOGO_RGBA RCDATA "KSwordLogo.rgba"

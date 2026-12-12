@@ -70,6 +70,9 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <KSwordFltkLibDir Condition="'$(KSwordFltkLibDir)'==''">$(ProjectDir)fltk\$(Configuration)\lib</KSwordFltkLibDir>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(KSwordAppSource)'!=''">
     <TargetName>$([System.IO.Path]::GetFileNameWithoutExtension('$(KSwordAppSource)'))</TargetName>
     <IntDir>$(ProjectDir)x64\$(Configuration)\apps\$(TargetName)\</IntDir>
@@ -117,7 +120,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>$(ProjectDir)fltk\$(Configuration)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(KSwordFltkLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>Ole32.lib;fltkd.lib;fltk_formsd.lib;fltk_gld.lib;fltk_imagesd.lib;fltk_jpegd.lib;fltk_pngd.lib;fltk_zd.lib;comctl32.lib;wsock32.lib;gdi32.lib;user32.lib;kernel32.lib;gdiplus.lib
 ;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -136,7 +139,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>$(ProjectDir)fltk\$(Configuration)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(KSwordFltkLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>Ole32.lib;fltk.lib;fltk_forms.lib;fltk_gl.lib;fltk_images.lib;fltk_jpeg.lib;fltk_png.lib;fltk_z.lib;comctl32.lib;wsock32.lib;gdi32.lib;user32.lib;kernel32.lib;gdiplus.lib
 ;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -201,8 +204,16 @@
     <ClInclude Include="KswordGUI\KVisual.h" />
     <ClInclude Include="KswordGUI\KWidgets.h" />
   </ItemGroup>
+  <Target Name="BuildWindowIcons" BeforeTargets="ResourceCompile"
+          Inputs="Resources\app.ico;Resources\app_logo.png;..\tools\Build-WindowIcons.ps1"
+          Outputs="$(IntDir)KSwordWindow.ico;$(IntDir)KSwordCaption.rgba;$(IntDir)KSwordLogo.rgba">
+    <MakeDir Directories="$(IntDir)" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -File &quot;$(ProjectDir)..\tools\Build-WindowIcons.ps1&quot; -Source &quot;$(ProjectDir)Resources\app.ico&quot; -Logo &quot;$(ProjectDir)Resources\app_logo.png&quot; -OutputDirectory &quot;$(IntDir).&quot;" />
+  </Target>
   <ItemGroup>
-    <ResourceCompile Include="KswordFrame3.0.rc" />
+    <ResourceCompile Include="KswordFrame3.0.rc">
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
     <Image Include="Resources\app.ico" />
     <Image Include="Resources\app_logo.png" />
   </ItemGroup>
