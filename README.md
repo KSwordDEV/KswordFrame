@@ -40,15 +40,50 @@ int main() {
 - `form.button(label, callback)` 接受无参 lambda。控件指针由表单管理，请勿手动释放或在表单销毁后访问。
 - `form.run()` 显示窗口并运行事件循环。应用已有 FLTK 事件循环时用 `form.show()`，并保持表单对象存活。可用 `form.close()` 隐藏窗口。
 
+## 调用 Windows 后端
+
+主工程、Basic 和 Showcase 已引用 [KswordCore](KswordFrame3.0/KswordWinAPICore/KswordCore.vcxproj) 静态库。需要界面就引入 `KswordGUI.h`，需要本机系统信息就引入 [KswordCore.h](KswordFrame3.0/KswordCore.h)。可同时使用两个头文件。下面用原始进程快照填充表格。
+
+```cpp
+#include "KswordGUI.h"
+#include "KswordCore.h"
+
+int main() {
+    KForm form("本机进程");
+    auto table = form.table({ "进程名", "PID", "线程数" }, 320);
+    const auto snapshot = ks::r3::process::EnumerateProcessesByNtQuerySystemInformation();
+    if (!snapshot.success || !snapshot.complete)
+        form.text(ks::str::Utf16ToUtf8(snapshot.diagnosticText));
+    for (const auto& row : snapshot.rows) {
+        table->add_row({ ks::str::Utf16ToUtf8(row.imageName),
+                         std::to_string(row.processId), std::to_string(row.threadCount) });
+    }
+    return form.run();
+}
+```
+
+快照为一次性查询。它没有进程所属用户名，`GetUserName()` 只返回当前调用者的账户名。某些进程的路径可能为空。中文字符串可通过 `ks::str::Utf16ToUtf8` 交给 GUI。
+
+| 模块 | 源码及入口 |
+| --- | --- |
+| 进程与服务 | [进程快照和 CPU、内存计数](KswordFrame3.0/KswordWinAPICore/process) · [服务列表与详情](KswordFrame3.0/KswordWinAPICore/service/ServiceEnumerator.h) |
+| 文件与注册表 | [目录、文件操作、元数据、哈希与签名](KswordFrame3.0/KswordWinAPICore/file) · [注册表浏览、搜索与编辑](KswordFrame3.0/KswordWinAPICore/registry/RegistryBackend.h) |
+| 硬件与性能 | [设备、总线、USB、系统性能与磁盘采样](KswordFrame3.0/KswordWinAPICore/hardware) |
+| Windows 界面 | [窗口列表、层级、窗口操作与剪贴板写入](KswordFrame3.0/KswordWinAPICore/window) |
+| 系统与事件 | [系统时间、事件日志、外壳菜单](KswordFrame3.0/KswordWinAPICore/system) · [事件数据模型与过滤](KswordFrame3.0/KswordWinAPICore/monitor) |
+| 网络 | [本机连接列表、速率计算和网络诊断](KswordFrame3.0/KswordWinAPICore/network) |
+
+后端工程单独使用 MSBuild 和 C++20 编译，可由本项目的 C++17 程序调用。单独构建后端无需 FLTK、CMake、Qt 或其他仓库。仅移植表中所列模块及其公共依赖，未引入原主程序、驱动、权限控制、跨进程操作或实时采集组件。
+
 ## 工程结构
 
 - [KswordGUI.h](KswordFrame3.0/KswordGUI.h) 是界面库的统一入口。控件、布局、主题和图像共用 [KFLTK.h](KswordFrame3.0/KswordGUI/KFLTK.h) 中的 FLTK 头文件。
 - 主工程和示例的源码、头文件与资源在各自的 `.vcxproj` 中直接列出。要用 JSON、设置、信号等辅助类，引入 `KswordHelper/KswordHelper.h`。辅助库的几何尺寸使用 `KGeometrySize`，GUI 布局保留 `KSize`。
-- [KswordGUI.props](KswordFrame3.0/KswordGUI.props) 提供共享构建设置。另建工程时，导入属性表后还需参照 [示例工程](examples/Showcase.vcxproj) 添加框架源码和资源。直接使用本解决方案无需额外配置。
+- [KswordGUI.props](KswordFrame3.0/KswordGUI.props) 提供共享构建设置。另建 GUI 工程时，导入属性表后参照 [示例工程](examples/Showcase.vcxproj) 添加框架源码、资源和 KswordCore 项目引用。直接使用本解决方案无需额外配置。
 - MSBuild 编译应用和框架，仅 [FLTK 1.4.4](third_party/fltk/README.md) 及其图像依赖由 CMake 构建和静态链接。生成文件集中在 `build` 下，默认 x64 版本输出在 `build/x64/Debug` 或 `build/x64/Release`。
 - 默认使用 GDI+。想减少启动内存，可在属性表里把 `KSwordGdiPlus` 的默认值从 `ON` 改为 `OFF` 并重新生成。GDI 模式保留双缓冲，斜线和圆弧会失去 GDI+ 抗锯齿效果。
 - [Resources](KswordFrame3.0/Resources) 中的 `app.ico` 用于系统图标。标题栏直接读取 24×24 的 `KSwordCaption.rgba` 和高度为 26 的 `KSwordLogo.rgba`。更换品牌图案时同步替换对应的 RGBA 像素文件。
-- [KswordWinAPICore](KswordFrame3.0/KswordWinAPICore) 由本项目独立维护，MSBuild 直接编译目录内的源码。提供句柄管理、系统错误文本、模块路径和管理员状态。路径、用户名和计算机名的窄字符串接口返回 UTF-8。
+- [KswordWinAPICore](KswordFrame3.0/KswordWinAPICore) 由本项目独立维护。公共接口提供句柄管理、系统错误文本、模块路径和管理员状态。路径、用户名和计算机名的窄字符串接口返回 UTF-8。
 
 ## 主题系统
 
@@ -135,7 +170,7 @@ manager->restoreLayout(layout);
 
 ## 日志系统
 
-`KswordWinAPICore/ksword.h` 聚合日志 API：
+通过 `KswordCore.h` 即可使用日志 API。
 
 ```cpp
 kLogEvent ev;
@@ -150,6 +185,6 @@ fatal << "fatal" << eol;
 
 ## 源码来源与修改记录
 
-2026-12-12，KSwordDEV/KswordFrame 在 KswordFrame3.0 中从 [KSword](https://github.com/KSwordDEV/KSword) 5.1 复制了 Win32 基础定义、句柄、错误文本、模块路径和管理员状态的源码。移植时调整了头文件路径、句柄重置、长路径处理和 UTF-8 接口。源码均在本仓库内，无需安装、检出或同步其他工程。
+2026-12-12，KSwordDEV/KswordFrame 在 KswordFrame3.0 中从 [KSword 5.1](https://github.com/KSwordDEV/KSword/commit/546030a5cf8f22c9f7fb2a63206f281618a24546) 复制 Win32 基础实现、上表所列用户态模块及所需的字符串、服务查询和 JSON 代码。移植时调整了头文件路径、句柄重置、长路径处理和 UTF-8 接口，移除主程序和驱动依赖，复用进程快照路径缓冲区，修正 Win32 采样器类型，独立存放外壳菜单备份，并改为本地 MSBuild 静态库。
 
 版权所有 © 2026 KSword 贡献者及各相关著作权人。上述移植代码保留 [KSword Community Source License v1.6](KswordFrame3.0/KswordWinAPICore/LICENSE.KSword)。[本项目完整源码](https://github.com/KSwordDEV/KswordFrame) 包含构建所需的 [FLTK 及其许可](third_party/fltk/README.md)。

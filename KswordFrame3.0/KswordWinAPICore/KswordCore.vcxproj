@@ -1,0 +1,169 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}</ProjectGuid>
+    <RootNamespace>KswordCore</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'!='Debug'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\..\build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(OutDir)obj\$(ProjectName)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="AdminState.cpp" />
+    <ClCompile Include="Common.cpp" />
+    <ClCompile Include="evidence\EvidenceJson.cpp" />
+    <ClCompile Include="evidence\LosslessValue.cpp" />
+    <ClCompile Include="file\Directory.cpp" />
+    <ClCompile Include="file\FileAnalysis.cpp" />
+    <ClCompile Include="file\FileMetadata.cpp" />
+    <ClCompile Include="file\FileOperations.cpp" />
+    <ClCompile Include="file\PathNavigator.cpp" />
+    <ClCompile Include="hardware\BusTopology.cpp" />
+    <ClCompile Include="hardware\DiskActivitySampler.cpp" />
+    <ClCompile Include="hardware\HardwareEnumerator.cpp" />
+    <ClCompile Include="hardware\HardwareFormatting.cpp" />
+    <ClCompile Include="hardware\HardwareStatsFormatting.cpp" />
+    <ClCompile Include="hardware\SystemPerformanceSampler.cpp" />
+    <ClCompile Include="hardware\UsbTopology.cpp" />
+    <ClCompile Include="KLog.cpp" />
+    <ClCompile Include="ksword.cpp" />
+    <ClCompile Include="ModulePath.cpp" />
+    <ClCompile Include="monitor\EtwEventModel.cpp" />
+    <ClCompile Include="monitor\EtwFilterModel.cpp" />
+    <ClCompile Include="network\Connections.cpp" />
+    <ClCompile Include="network\Dns.cpp" />
+    <ClCompile Include="network\NetworkSupport.cpp" />
+    <ClCompile Include="network\Ping.cpp" />
+    <ClCompile Include="network\TraceRoute.cpp" />
+    <ClCompile Include="NtApi.cpp" />
+    <ClCompile Include="process\EventProcessImagePath.cpp" />
+    <ClCompile Include="process\ProcessCounters.cpp" />
+    <ClCompile Include="process\ProcessEnumerator.cpp" />
+    <ClCompile Include="process\ProcessEvidenceName.cpp" />
+    <ClCompile Include="process\ProcessNavigationIdentity.cpp" />
+    <ClCompile Include="registry\RegistryBrowse.cpp" />
+    <ClCompile Include="registry\RegistryModel.cpp" />
+    <ClCompile Include="registry\RegistryMutations.cpp" />
+    <ClCompile Include="registry\RegistrySearch.cpp" />
+    <ClCompile Include="registry\RegistrySearchModel.cpp" />
+    <ClCompile Include="service\service.cpp" />
+    <ClCompile Include="service\ServiceEnumerator.cpp" />
+    <ClCompile Include="service\ServiceTypes.cpp" />
+    <ClCompile Include="string\string.cpp" />
+    <ClCompile Include="system\ContextMenuScanner.cpp" />
+    <ClCompile Include="system\EventLogReader.cpp" />
+    <ClCompile Include="system\SystemTimeInfo.cpp" />
+    <ClCompile Include="window\ClipboardCopy.cpp" />
+    <ClCompile Include="window\PointerText.cpp" />
+    <ClCompile Include="window\WindowActions.cpp" />
+    <ClCompile Include="window\WindowEnumerator.cpp" />
+    <ClCompile Include="window\WindowFormatting.cpp" />
+    <ClCompile Include="window\WindowHierarchy.cpp" />
+    <ClCompile Include="window\WindowHierarchySupport.cpp" />
+    <ClCompile Include="window\WindowQueries.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\KswordCore.h" />
+    <ClInclude Include="AdminState.h" />
+    <ClInclude Include="Common.h" />
+    <ClInclude Include="evidence\EvidenceJson.h" />
+    <ClInclude Include="evidence\LosslessValue.h" />
+    <ClInclude Include="file\Directory.h" />
+    <ClInclude Include="file\DirectorySupport.h" />
+    <ClInclude Include="file\FileAnalysis.h" />
+    <ClInclude Include="file\FileMetadata.h" />
+    <ClInclude Include="file\FileOperations.h" />
+    <ClInclude Include="file\PathNavigator.h" />
+    <ClInclude Include="hardware\BusTopology.h" />
+    <ClInclude Include="hardware\HardwareEnumerator.h" />
+    <ClInclude Include="hardware\HardwareFormatting.h" />
+    <ClInclude Include="hardware\HardwareStatsTypes.h" />
+    <ClInclude Include="hardware\HardwareTypes.h" />
+    <ClInclude Include="hardware\PerformanceSampler.h" />
+    <ClInclude Include="hardware\PerformanceSamplerSupport.h" />
+    <ClInclude Include="hardware\UsbTopology.h" />
+    <ClInclude Include="KLog.h" />
+    <ClInclude Include="ksword.h" />
+    <ClInclude Include="ModulePath.h" />
+    <ClInclude Include="monitor\EtwEventModel.h" />
+    <ClInclude Include="monitor\EtwFilterModel.h" />
+    <ClInclude Include="monitor\PassiveEtwDrainBudget.h" />
+    <ClInclude Include="network\Connections.h" />
+    <ClInclude Include="network\Diagnostics.h" />
+    <ClInclude Include="network\IcmpSupport.h" />
+    <ClInclude Include="network\NetworkRate.h" />
+    <ClInclude Include="network\NetworkSupport.h" />
+    <ClInclude Include="NtApi.h" />
+    <ClInclude Include="process\EventProcessImagePath.h" />
+    <ClInclude Include="process\ProcessCounters.h" />
+    <ClInclude Include="process\ProcessEnumerator.h" />
+    <ClInclude Include="process\ProcessEvidenceName.h" />
+    <ClInclude Include="process\ProcessNavigationIdentity.h" />
+    <ClInclude Include="registry\RegistryBackend.h" />
+    <ClInclude Include="registry\RegistryModel.h" />
+    <ClInclude Include="registry\RegistrySearchModel.h" />
+    <ClInclude Include="registry\RegistrySupport.h" />
+    <ClInclude Include="service\service.h" />
+    <ClInclude Include="service\ServiceEnumerator.h" />
+    <ClInclude Include="service\ServiceTypes.h" />
+    <ClInclude Include="string\string.h" />
+    <ClInclude Include="system\ContextMenuScanner.h" />
+    <ClInclude Include="system\EventLogReader.h" />
+    <ClInclude Include="system\SystemTimeInfo.h" />
+    <ClInclude Include="Win32.h" />
+    <ClInclude Include="window\ClipboardCopy.h" />
+    <ClInclude Include="window\PointerText.h" />
+    <ClInclude Include="window\WindowActions.h" />
+    <ClInclude Include="window\WindowEnumerator.h" />
+    <ClInclude Include="window\WindowFormatting.h" />
+    <ClInclude Include="window\WindowHierarchy.h" />
+    <ClInclude Include="window\WindowHierarchySupport.h" />
+    <ClInclude Include="window\WindowQueries.h" />
+    <ClInclude Include="window\WindowToolsTypes.h" />
+    <ClInclude Include="window\WindowTypes.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="LICENSE.KSword" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
