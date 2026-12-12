@@ -64,6 +64,20 @@ int main() {
 
 快照为一次性查询。它没有进程所属用户名，`GetUserName()` 只返回当前调用者的账户名。某些进程的路径可能为空。中文字符串可通过 `ks::str::Utf16ToUtf8` 交给 GUI。
 
+### 对表格中的进程执行操作
+
+上例按快照原顺序逐行填表。在 `form.run()` 前可以注册菜单，直接取对应的进程记录。按引用捕获可避免复制整份快照，快照需在回调期间保持有效。如果表格有排序或过滤，请同步维护对应的记录顺序。
+
+```cpp
+table->add_menu_item("请求关闭窗口", [&snapshot](int row, int) {
+    const auto& target = snapshot.rows.at(row);
+    auto result = ks::r3::process::RequestCloseProcess(target);
+    KShowMessage("窗口操作", ks::str::Utf16ToUtf8(result.detail).c_str());
+});
+```
+
+[ProcessControls.h](KswordFrame3.0/KswordWinAPICore/process/ProcessControls.h) 中的操作会校验 PID 和创建时间。窗口关闭请求发送成功后，应用仍可提示保存或取消退出。没有可见主窗口时会返回失败。优先级和效率模式仅限本程序及其直接子进程。`TerminateProcesses` 仅允许结束本程序的直接子进程，参数为进程快照记录的列表，传入 PID 数字无法匹配类型。提交结束请求后，退出可能仍在进行中。
+
 | 模块 | 源码及入口 |
 | --- | --- |
 | 进程与服务 | [进程快照和 CPU、内存计数](KswordFrame3.0/KswordWinAPICore/process) · [服务列表与详情](KswordFrame3.0/KswordWinAPICore/service/ServiceEnumerator.h) |
@@ -73,7 +87,7 @@ int main() {
 | 系统与事件 | [系统时间、事件日志、外壳菜单](KswordFrame3.0/KswordWinAPICore/system) · [事件数据模型与过滤](KswordFrame3.0/KswordWinAPICore/monitor) |
 | 网络 | [本机连接列表、速率计算和网络诊断](KswordFrame3.0/KswordWinAPICore/network) |
 
-后端工程单独使用 MSBuild 和 C++20 编译，可由本项目的 C++17 程序调用。单独构建后端无需 FLTK、CMake、Qt 或其他仓库。仅移植表中所列模块及其公共依赖，未引入原主程序、驱动、权限控制、跨进程操作或实时采集组件。
+后端工程单独使用 MSBuild 和 C++20 编译，可由本项目的 C++17 程序调用。单独构建后端无需 FLTK、CMake、Qt 或其他仓库。仅移植表中所列模块及其公共依赖，未引入原主程序、驱动、权限控制或实时采集组件。
 
 ## 工程结构
 
@@ -186,5 +200,7 @@ fatal << "fatal" << eol;
 ## 源码来源与修改记录
 
 2026-12-12，KSwordDEV/KswordFrame 在 KswordFrame3.0 中从 [KSword 5.1](https://github.com/KSwordDEV/KSword/commit/546030a5cf8f22c9f7fb2a63206f281618a24546) 复制 Win32 基础实现、上表所列用户态模块及所需的字符串、服务查询和 JSON 代码。移植时调整了头文件路径、句柄重置、长路径处理和 UTF-8 接口，移除主程序和驱动依赖，复用进程快照路径缓冲区，修正 Win32 采样器类型，独立存放外壳菜单备份，并改为本地 MSBuild 静态库。
+
+同日从同一版本的 ProcessControls 选取进程查找、目标去重和优先级映射，使用本地窗口接口和 Win32 进程创建时间校验实现有限的子进程管理。
 
 版权所有 © 2026 KSword 贡献者及各相关著作权人。上述移植代码保留 [KSword Community Source License v1.6](KswordFrame3.0/KswordWinAPICore/LICENSE.KSword)。[本项目完整源码](https://github.com/KSwordDEV/KswordFrame) 包含构建所需的 [FLTK 及其许可](third_party/fltk/README.md)。

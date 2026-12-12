@@ -77,6 +77,7 @@
     <ClCompile Include="network\TraceRoute.cpp" />
     <ClCompile Include="NtApi.cpp" />
     <ClCompile Include="process\EventProcessImagePath.cpp" />
+    <ClCompile Include="process\ProcessControls.cpp" />
     <ClCompile Include="process\ProcessCounters.cpp" />
     <ClCompile Include="process\ProcessEnumerator.cpp" />
     <ClCompile Include="process\ProcessEvidenceName.cpp" />
@@ -135,6 +136,7 @@
     <ClInclude Include="network\NetworkSupport.h" />
     <ClInclude Include="NtApi.h" />
     <ClInclude Include="process\EventProcessImagePath.h" />
+    <ClInclude Include="process\ProcessControls.h" />
     <ClInclude Include="process\ProcessCounters.h" />
     <ClInclude Include="process\ProcessEnumerator.h" />
     <ClInclude Include="process\ProcessEvidenceName.h" />

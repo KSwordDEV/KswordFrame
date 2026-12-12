@@ -6,6 +6,7 @@
 #include "KswordWinAPICore/string/string.h"
 
 #include "KswordWinAPICore/process/ProcessEnumerator.h"
+#include "KswordWinAPICore/process/ProcessControls.h"
 #include "KswordWinAPICore/process/ProcessCounters.h"
 #include "KswordWinAPICore/process/ProcessEvidenceName.h"
 #include "KswordWinAPICore/process/ProcessNavigationIdentity.h"
