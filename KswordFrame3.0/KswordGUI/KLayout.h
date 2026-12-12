@@ -6,6 +6,7 @@
 #include "Fl_Group.H"
 #include "Fl_Scroll.H"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -147,6 +148,8 @@ protected:
     int spacing_;
     KMargins margins_;
     std::vector<Item> items_;
+    // Resizing the parent alone leaves track constraints reusable.
+    mutable bool constraints_dirty_ = true;
 
 private:
     KSize withMargins(Hint hint) const;
@@ -192,135 +195,60 @@ public:
     KHBox(int x, int y, int w, int h, const char* label = nullptr);
 };
 
-// KGridLayout arranges children in a row/column grid with stretch, spacing, and margins.
-class KGridLayout : public Fl_Group {
+// Explicit spans reserve their cells before automatic row-major placement.
+class KGridLayout : public KLayoutGroup {
 public:
-    // Creates a grid container with one row and one column by default.
     KGridLayout(int x, int y, int w, int h, const char* label = nullptr);
-    // Sets row/column counts, each clamped to at least one, and returns no value.
+    ~KGridLayout() override;
     void setGrid(int rows, int columns);
-    // Sets spacing between cells and returns no value.
     void setSpacing(int spacing);
-    // Compatibility wrapper for setSpacing(); returns no value.
     void setGap(int gap);
-    // Sets content margins in left/top/right/bottom order and returns no value.
-    void setContentsMargins(int left, int top, int right, int bottom);
-    // Compatibility wrapper that applies the same inset on every side.
     void setPadding(int padding);
-    // Adds a widget at the next row-major cell and stores optional stretch metadata.
     void addWidget(Fl_Widget* widget, int stretch = 0);
-    // Adds a widget at an explicit grid cell and returns no value.
     void addWidget(Fl_Widget* widget, int row, int column, int row_span = 1, int column_span = 1, int stretch = 0);
-    // Sets one child stretch by row-major index and returns no value.
     void setStretch(int index, int stretch);
-    // Sets one child stretch by widget pointer and returns no value.
     void setStretch(Fl_Widget* widget, int stretch);
-    // Sets one row stretch factor and returns no value.
     void setRowStretch(int row, int stretch);
-    // Sets one column stretch factor and returns no value.
     void setColumnStretch(int column, int stretch);
-    // Sets one row minimum height and returns no value.
     void setRowMinimumHeight(int row, int height);
-    // Sets one column minimum width and returns no value.
     void setColumnMinimumWidth(int column, int width);
-    // Sets a child size policy; the widget is added when necessary.
-    void setSizePolicy(Fl_Widget* widget, const KSizePolicy& policy);
-    // Sets explicit child hints consumed during row/column sizing.
-    void setSizeHints(Fl_Widget* widget, const KSize& minimum, const KSize& preferred, const KSize& maximum);
-    // Marks the grid dirty; the next activate()/draw()/resize recomputes geometry.
-    void invalidate();
-    // Recomputes geometry from the current parent size and returns whether it was dirty.
-    bool activate();
-    // Returns the minimum grid size including row/column minima, spacing, and margins.
-    KSize minimumSizeHint() const;
-    // Returns the preferred grid size including child preferred hints.
-    KSize preferredSizeHint() const;
-    // Returns the maximum grid size; unbounded axes use kKLayoutMaximumSize.
-    KSize maximumSizeHint() const;
-    // Returns preferredSizeHint(), matching Qt naming.
-    KSize sizeHint() const;
-    // Lays out child widgets into grid cells and returns no value.
-    void layoutChildren();
-    // Paints grid surface and children; returns no value.
-    void draw() override;
-    // Resizes and relays out children; returns no value.
-    void resize(int x, int y, int w, int h) override;
 private:
-    KLayoutItem* itemFor(Fl_Widget* widget);
-    const KLayoutItem* itemFor(const Fl_Widget* widget) const;
-
-    int rows_;
-    int columns_;
-    int spacing_;
-    KMargins margins_;
-    bool dirty_;
-    std::vector<int> row_stretches_;
-    std::vector<int> column_stretches_;
-    std::vector<int> row_minimum_heights_;
-    std::vector<int> column_minimum_widths_;
-    std::vector<KLayoutItem> items_;
+    struct Grid;
+    Grid& gridConstraints() const;
+    mutable std::unique_ptr<Grid> grid_;
+    void setTrack(std::vector<int>& values, int index, int value);
+    KSize measure(Hint hint) const override;
+    void arrange(int x, int y, int w, int h) override;
+    int rows_ = 1;
+    int columns_ = 1;
+    std::vector<int> row_stretches_, column_stretches_;
+    std::vector<int> row_minimum_heights_, column_minimum_widths_;
 };
 
-// KSplitterPaneOrientation selects horizontal or vertical split behavior.
 enum class KSplitterPaneOrientation { Horizontal, Vertical };
 
-// KSplitterPane is an enhanced two-child splitter with persistent ratio and themed divider.
-class KSplitterPane : public Fl_Group {
+// The first two panes share a persistent ratio, clamped to 0.1 .. 0.9.
+class KSplitterPane : public KLayoutGroup {
 public:
-    // Creates a splitter container; first two children are arranged around the divider.
     KSplitterPane(int x, int y, int w, int h, const char* label = nullptr);
-    // Adds a splitter child and optionally maps first two stretch factors to ratio.
-    void addWidget(Fl_Widget* widget, int stretch = 0);
-    // Sets orientation and returns no value.
     void setOrientation(KSplitterPaneOrientation orientation);
-    // Sets split ratio in 0.1..0.9 and returns no value.
     void setRatio(double ratio);
-    // Returns current split ratio.
     double ratio() const;
-    // Sets divider thickness in pixels and returns no value.
     void setSpacing(int spacing);
-    // Sets content margins around the splitter panes and returns no value.
-    void setContentsMargins(int left, int top, int right, int bottom);
-    // Sets one of the first two pane stretch factors and returns no value.
     void setStretch(int index, int stretch);
-    // Sets one pane stretch by widget pointer and returns no value.
     void setStretch(Fl_Widget* widget, int stretch);
-    // Sets a child size policy; the widget is added when necessary.
-    void setSizePolicy(Fl_Widget* widget, const KSizePolicy& policy);
-    // Sets explicit child hints used for minimum clamping and size hints.
-    void setSizeHints(Fl_Widget* widget, const KSize& minimum, const KSize& preferred, const KSize& maximum);
-    // Marks splitter layout data dirty and returns no value.
-    void invalidate();
-    // Recomputes pane geometry from the current parent size and stored ratio.
-    bool activate();
-    // Returns the minimum size of both panes plus divider and margins.
-    KSize minimumSizeHint() const;
-    // Returns the preferred size of both panes plus divider and margins.
-    KSize preferredSizeHint() const;
-    // Returns the maximum splitter size; unbounded axes use kKLayoutMaximumSize.
-    KSize maximumSizeHint() const;
-    // Returns preferredSizeHint(), matching Qt naming.
-    KSize sizeHint() const;
-    // Lays out the first two child panes and returns no value.
-    void layoutChildren();
-    // Paints divider and children; returns no value.
-    void draw() override;
-    // Handles divider drag and returns FLTK event handling status.
     int handle(int event) override;
-    // Resizes and relays out children; returns no value.
-    void resize(int x, int y, int w, int h) override;
 private:
-    KLayoutItem* itemFor(Fl_Widget* widget);
-    const KLayoutItem* itemFor(const Fl_Widget* widget) const;
-    void updateRatioFromStretch();
+    void stretchChanged() override;
+    KSize measure(Hint hint) const override;
+    void arrange(int x, int y, int w, int h) override;
+    void drawFrame() override;
 
-    KSplitterPaneOrientation orientation_;
-    double ratio_;
-    bool dragging_;
-    int divider_size_;
-    KMargins margins_;
-    bool dirty_;
-    std::vector<KLayoutItem> items_;
+    KSplitterPaneOrientation orientation_ = KSplitterPaneOrientation::Horizontal;
+    double ratio_ = 0.5;
+    bool dragging_ = false;
+    int drag_offset_ = 0;
+    int divider_x_ = 0, divider_y_ = 0, divider_w_ = 0, divider_h_ = 0;
 };
 
 // KAccordionSection stores one expandable text section.

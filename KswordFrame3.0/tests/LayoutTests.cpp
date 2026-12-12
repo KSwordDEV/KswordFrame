@@ -85,11 +85,86 @@ void TestStack() {
     delete last;
     CHECK(pages.activate() && first->visible() && pages.activeIndex() == 0);
 }
+
+void TestGrid() {
+    KGridLayout grid(10, 20, 107, 64);
+    auto* a = new Probe;
+    auto* b = new Probe;
+    auto* c = new Probe;
+    auto* span = new Probe;
+    grid.end();
+    grid.setPadding(0);
+    grid.setSpacing(2);
+    grid.setGrid(2, 3);
+    grid.addWidget(span, 0, 1, 2, 2);
+    CHECK(a->visible() && b->visible() && !c->visible() && span->visible());
+    CHECK(a->x() == 10 && b->x() == 10 && b->y() == 53);
+    CHECK(span->x() == a->x() + a->w() + 2 && span->x() + span->w() == 117);
+    CHECK(span->h() == 64 && grid.sizeHint().height == 26);
+    grid.setColumnMinimumWidth(0, 3);
+    grid.setColumnStretch(0, 2);
+    grid.setRowStretch(1, 2);
+    grid.setRowMinimumHeight(0, 2);
+    CHECK(a->w() == 53 && a->h() == 22 && b->h() == 40);
+    grid.setSizeHints(span, {60, 40}, {70, 50}, {100, 80});
+    CHECK(grid.minimumSizeHint().width == 65 && grid.minimumSizeHint().height >= 40);
+    CHECK(span->w() >= 60 && span->h() >= 40);
+    const int hint = grid.sizeHint().width;
+    for (int width = 0; width <= 300; ++width) {
+        grid.resize(10, 20, width, 64);
+        CHECK(span->x() >= a->x() + a->w() && span->x() + span->w() <= 10 + width);
+        CHECK(grid.sizeHint().width == hint);
+    }
+    span->hide();
+    CHECK(grid.sizeHint().width < hint);
+    span->show();
+    CHECK(grid.sizeHint().width == hint);
+    b->hide();
+    grid.setGrid(3, 3);
+    CHECK(!b->visible() && c->visible() && c->y() > b->y());
+    grid.setGrid(1, 1);
+    CHECK(!span->visible() && !c->visible());
+    grid.setGrid(3, 3);
+    CHECK(span->visible() && !b->visible());
+    grid.setGap(100);
+    grid.resize(10, 20, 3, 2);
+    CHECK(span->w() >= 0 && span->h() >= 0 && span->x() + span->w() <= 13 && span->y() + span->h() <= 22);
+}
+
+void TestSplitter() {
+    KSplitterPane split(10, 20, 120, 105);
+    auto* a = new Probe;
+    auto* b = new Probe;
+    split.end();
+    split.setContentsMargins(3, 4, 7, 1);
+    split.setSpacing(10);
+    split.setStretch(a, 3);
+    split.setStretch(1, 1);
+    CHECK(split.ratio() == 0.75 && a->w() == 75 && b->x() == 98 && b->w() == 25);
+    split.setSizeHints(b, {40, 30}, {50, 50}, {200, 200});
+    CHECK(a->w() == 60 && b->w() == 40 && split.minimumSizeHint().width == 60);
+    split.setOrientation(KSplitterPaneOrientation::Vertical);
+    CHECK(a->h() == 60 && b->y() == 94 && b->h() == 30);
+    b->hide();
+    split.activate();
+    CHECK(a->h() == 100 && split.sizeHint().height == 17);
+    b->show();
+    split.setSizeHints(a, {40, 10}, {40, 10}, {200, 200});
+    for (int size = 0; size <= 250; ++size) {
+        split.resize(0, 0, size, size);
+        CHECK(a->h() >= 0 && b->h() >= 0 && a->y() + a->h() <= b->y());
+        CHECK(b->y() + b->h() <= size && b->x() + b->w() <= size);
+    }
+    split.setRatio(2);
+    CHECK(split.ratio() == 0.9);
+}
 }
 
 int RunLayoutTests() {
     TestBoxes();
     TestStack();
+    TestGrid();
+    TestSplitter();
     std::printf("Layout tests: %d failures\n", failures);
     return failures ? 1 : 0;
 }

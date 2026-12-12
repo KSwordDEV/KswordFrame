@@ -206,7 +206,7 @@ KLayoutGroup::KLayoutGroup(int x, int y, int w, int h, const char* label, int pa
 // FLTK also calls these hooks for begin/end construction and reparenting.
 int KLayoutGroup::on_insert(Fl_Widget* widget, int index) {
     items_.emplace(items_.begin() + index, widget);
-    dirty_ = true;
+    dirty_ = constraints_dirty_ = true;
     return index;
 }
 
@@ -215,13 +215,13 @@ int KLayoutGroup::on_move(int from, int to) {
     items_.erase(items_.begin() + from);
     // FLTK passes the insertion slot before removing the old child.
     items_.insert(items_.begin() + (to > from ? to - 1 : to), item);
-    dirty_ = true;
+    dirty_ = constraints_dirty_ = true;
     return to;
 }
 
 void KLayoutGroup::on_remove(int index) {
     items_.erase(items_.begin() + index);
-    dirty_ = true;
+    dirty_ = constraints_dirty_ = true;
 }
 
 KLayoutGroup::Item* KLayoutGroup::ensureItem(Fl_Widget* widget) {
@@ -275,7 +275,7 @@ void KLayoutGroup::changeStretch(Fl_Widget* widget, int stretch) {
 }
 
 void KLayoutGroup::invalidate() {
-    dirty_ = true;
+    dirty_ = constraints_dirty_ = true;
     redraw();
 }
 
@@ -442,100 +442,327 @@ void KBoxLayout::arrange(int x, int y, int w, int h) {
     }
 }
 
-KGridLayout::KGridLayout(int x, int y, int w, int h, const char* label) : Fl_Group(x, y, w, h, label), rows_(1), columns_(1), spacing_(8), margins_(8, 8, 8, 8), dirty_(true) {
-    // Grid metadata is simple and deterministic so child ordering matches FLTK child order.
-    box(FL_FLAT_BOX); resizable(this);
+KGridLayout::KGridLayout(int x, int y, int w, int h, const char* label)
+    : KLayoutGroup(x, y, w, h, label, 8, 8) {}
+
+void KGridLayout::setGrid(int rows, int columns) {
+    rows_ = std::max(1, Limit(rows));
+    columns_ = std::max(1, Limit(columns));
+    relayout();
 }
 
-void KGridLayout::setGrid(int rows, int columns) { rows_ = std::max(1, rows); columns_ = std::max(1, columns); layoutChildren(); redraw(); }
-void KGridLayout::setSpacing(int spacing) { spacing_ = std::max(0, spacing); dirty_ = true; layoutChildren(); redraw(); }
+void KGridLayout::setSpacing(int spacing) { changeSpacing(spacing); }
 void KGridLayout::setGap(int gap) { setSpacing(gap); }
-void KGridLayout::setContentsMargins(int left, int top, int right, int bottom) { margins_ = KMargins(std::max(0, left), std::max(0, top), std::max(0, right), std::max(0, bottom)); dirty_ = true; layoutChildren(); redraw(); }
-void KGridLayout::setPadding(int padding) { const int safe = std::max(0, padding); setContentsMargins(safe, safe, safe, safe); }
+void KGridLayout::setPadding(int padding) { setContentsMargins(padding, padding, padding, padding); }
 
-void KGridLayout::layoutChildren() {
-    // Children beyond rows*columns are left at their current geometry but hidden to avoid overlap.
-    const int content_w = w() - margins_.left - margins_.right - spacing_ * (columns_ - 1);
-    const int content_h = h() - margins_.top - margins_.bottom - spacing_ * (rows_ - 1);
-    const int cell_w = std::max(1, content_w / columns_);
-    const int cell_h = std::max(1, content_h / rows_);
-    for (int i = 0; i < children(); ++i) {
-        if (i >= rows_ * columns_) { child(i)->hide(); continue; }
-        const int row = i / columns_, col = i % columns_; child(i)->show();
-        child(i)->resize(x() + margins_.left + col * (cell_w + spacing_), y() + margins_.top + row * (cell_h + spacing_), cell_w, cell_h);
+void KGridLayout::addWidget(Fl_Widget* widget, int stretch) {
+    if (auto* item = ensureItem(widget)) {
+        item->has_grid_position = false;
+        item->row_span = item->column_span = 1;
+        item->stretch = std::max(0, stretch);
+        relayout();
     }
 }
 
-void KGridLayout::draw() {
-    if (HasOnlyChildDamage(this)) {
-        // Grid geometry is unchanged during child-only updates; avoid clearing
-        // the layout surface underneath focused inputs or tables.
-        draw_children();
-        return;
+void KGridLayout::addWidget(Fl_Widget* widget, int row, int column, int row_span, int column_span, int stretch) {
+    if (row < 0 || column < 0 || row >= kKLayoutMaximumSize || column >= kKLayoutMaximumSize) return;
+    if (auto* item = ensureItem(widget)) {
+        item->row = row;
+        item->column = column;
+        item->row_span = std::max(1, std::min(row_span, kKLayoutMaximumSize - row));
+        item->column_span = std::max(1, std::min(column_span, kKLayoutMaximumSize - column));
+        item->has_grid_position = true;
+        item->stretch = std::max(0, stretch);
+        setGrid(std::max(rows_, row + item->row_span), std::max(columns_, column + item->column_span));
     }
-    const KTheme& t = KThemeManager::instance().theme();
-    layoutChildren();
-    fl_color(t.panelBg);
-    fl_rectf(x(), y(), w(), h());
-    DrawBorder(x(), y(), w(), h(), t.border);
-    draw_children();
 }
-void KGridLayout::resize(int x, int y, int w, int h) { Fl_Group::resize(x, y, w, h); layoutChildren(); }
+
+void KGridLayout::setStretch(int index, int stretch) { changeStretch(child(index), stretch); }
+void KGridLayout::setStretch(Fl_Widget* widget, int stretch) { changeStretch(widget, stretch); }
+
+void KGridLayout::setTrack(std::vector<int>& values, int index, int value) {
+    if (index < 0 || index >= kKLayoutMaximumSize) return;
+    if (index >= static_cast<int>(values.size())) values.resize(index + 1, -1);
+    values[index] = std::max(0, value);
+    relayout();
+}
+
+void KGridLayout::setRowStretch(int row, int stretch) { setTrack(row_stretches_, row, stretch); }
+void KGridLayout::setColumnStretch(int column, int stretch) { setTrack(column_stretches_, column, stretch); }
+void KGridLayout::setRowMinimumHeight(int row, int height) { setTrack(row_minimum_heights_, row, height); }
+void KGridLayout::setColumnMinimumWidth(int column, int width) { setTrack(column_minimum_widths_, column, width); }
+
+struct KGridLayout::Grid {
+    struct Cell { int row = -1, column = -1; };
+    std::vector<Cell> cells;
+    std::vector<char> participating;
+    std::vector<Axis> rows, columns;
+};
+
+KGridLayout::~KGridLayout() = default;
+
+namespace {
+void InitTracks(std::vector<Axis>& tracks, int count, const std::vector<int>& minima) {
+    tracks.resize(count);
+    for (int i = 0; i < count; ++i) {
+        Axis& track = tracks[i];
+        track.weight = 0;
+        track.maximum = 0;
+        if (i < static_cast<int>(minima.size())) track.minimum = Limit(minima[i]);
+        track.preferred = track.minimum;
+    }
+}
+
+// Only add the deficit of a spanning item, accounting for internal gutters
+// and for minima already established by single-cell items.
+void GrowSpan(std::vector<Axis>& tracks, int start, int span, int gap, int Axis::*field, int target) {
+    long long deficit = target - 1LL * gap * (span - 1);
+    for (int i = 0; i < span; ++i) deficit -= tracks[start + i].*field;
+    for (int i = 0; i < span && deficit > 0; ++i) {
+        const int share = static_cast<int>(deficit / (span - i));
+        tracks[start + i].*field += share;
+        deficit -= share;
+    }
+}
+
+void IncludeSpan(std::vector<Axis>& tracks, int start, int span, int gap, const Axis& child) {
+    GrowSpan(tracks, start, span, gap, &Axis::minimum, child.minimum);
+    GrowSpan(tracks, start, span, gap, &Axis::preferred, child.preferred);
+    GrowSpan(tracks, start, span, gap, &Axis::maximum, child.maximum);
+    for (int i = 0; i < span; ++i) {
+        Axis& track = tracks[start + i];
+        track.weight = std::max(track.weight, child.weight);
+        track.preferred = std::max(track.preferred, track.minimum);
+    }
+}
+
+void FinishTracks(std::vector<Axis>& tracks, const std::vector<int>& stretches) {
+    for (size_t i = 0; i < tracks.size(); ++i) {
+        auto& track = tracks[i];
+        if (i < stretches.size() && stretches[i] >= 0) track.weight = stretches[i];
+        if (track.maximum == 0) {
+            track.maximum = kKLayoutMaximumSize;
+            if (i >= stretches.size() || stretches[i] < 0) track.weight = 1;
+        }
+        track.maximum = std::max(track.maximum, track.preferred);
+    }
+}
+
+int TrackHint(const std::vector<Axis>& tracks, int gap, KLayoutGroup::Hint hint) {
+    long long result = 1LL * gap * (static_cast<int>(tracks.size()) - 1);
+    for (const auto& track : tracks) result += HintValue(track, hint);
+    return Limit(result);
+}
+
+int SpanSize(const std::vector<Axis>& tracks, int start, int span) {
+    const Axis& last = tracks[start + span - 1];
+    return last.position + last.size - tracks[start].position;
+}
+}
+
+KGridLayout::Grid& KGridLayout::gridConstraints() const {
+    // A resize changes available pixels, but not occupied cells, spans or
+    // weights. A caller can still hide a child without calling invalidate().
+    if (!constraints_dirty_) {
+        for (size_t i = 0; i < items_.size(); ++i) {
+            const bool present = items_[i].widget->visible() || items_[i].hidden_by_layout;
+            if (!!grid_->participating[i] != present) {
+                constraints_dirty_ = true;
+                break;
+            }
+        }
+        if (!constraints_dirty_) return *grid_;
+    }
+    grid_.reset(new Grid);
+    auto& grid = *grid_;
+    for (const auto& item : items_)
+        grid.participating.push_back(item.widget->visible() || item.hidden_by_layout);
+    grid.cells.resize(items_.size());
+    InitTracks(grid.rows, rows_, row_minimum_heights_);
+    InitTracks(grid.columns, columns_, column_minimum_widths_);
+
+    // Store occupied row intervals rather than a rows * columns bitmap.
+    using Interval = std::pair<long long, long long>;
+    std::vector<Interval> occupied;
+    for (size_t i = 0; i < items_.size(); ++i) {
+        const auto& item = items_[i];
+        if (!item.has_grid_position || item.row + item.row_span > rows_ ||
+            item.column + item.column_span > columns_) continue;
+        grid.cells[i] = { item.row, item.column };
+        for (int r = item.row; r < item.row + item.row_span; ++r) {
+            const long long start = 1LL * r * columns_ + item.column;
+            occupied.emplace_back(start, start + item.column_span);
+        }
+    }
+    std::sort(occupied.begin(), occupied.end());
+    long long next = 0;
+    size_t interval = 0;
+    for (size_t i = 0; i < items_.size(); ++i) {
+        if (items_[i].has_grid_position) continue;
+        while (interval < occupied.size() && occupied[interval].first <= next) {
+            next = std::max(next, occupied[interval++].second);
+        }
+        if (next >= 1LL * rows_ * columns_) break;
+        grid.cells[i] = { static_cast<int>(next / columns_), static_cast<int>(next % columns_) };
+        ++next;
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        for (size_t i = 0; i < items_.size(); ++i) {
+            const auto& item = items_[i];
+            const auto& cell = grid.cells[i];
+            if (cell.row < 0 || !grid.participating[i]) continue;
+            if ((item.row_span > 1) == pass)
+                IncludeSpan(grid.rows, cell.row, item.row_span, spacing_, Constraint(item, false));
+            if ((item.column_span > 1) == pass)
+                IncludeSpan(grid.columns, cell.column, item.column_span, spacing_, Constraint(item, true));
+        }
+    }
+    FinishTracks(grid.rows, row_stretches_);
+    FinishTracks(grid.columns, column_stretches_);
+    constraints_dirty_ = false;
+    return grid;
+}
+
+KSize KGridLayout::measure(Hint hint) const {
+    const Grid& grid = gridConstraints();
+    return KSize(TrackHint(grid.columns, spacing_, hint), TrackHint(grid.rows, spacing_, hint));
+}
+
+void KGridLayout::arrange(int x, int y, int w, int h) {
+    Grid& grid = gridConstraints();
+    Distribute(grid.columns, w, spacing_);
+    Distribute(grid.rows, h, spacing_);
+    for (size_t i = 0; i < items_.size(); ++i) {
+        auto& item = items_[i];
+        const auto& cell = grid.cells[i];
+        if (cell.row < 0) {
+            if (item.widget->visible()) {
+                item.hidden_by_layout = true;
+                item.widget->hide();
+            }
+            continue;
+        }
+        if (!item.widget->visible() && !item.hidden_by_layout) continue;
+        const int width = SpanSize(grid.columns, cell.column, item.column_span);
+        const int height = SpanSize(grid.rows, cell.row, item.row_span);
+        Place(item.widget, x + grid.columns[cell.column].position, y + grid.rows[cell.row].position,
+            std::min(width, Constraint(item, true).maximum), std::min(height, Constraint(item, false).maximum));
+        if (item.hidden_by_layout) {
+            item.hidden_by_layout = false;
+            item.widget->show();
+        }
+    }
+}
 
 KSplitterPane::KSplitterPane(int x, int y, int w, int h, const char* label)
-    : Fl_Group(x, y, w, h, label), orientation_(KSplitterPaneOrientation::Horizontal), ratio_(0.5), dragging_(false) {
-    // Splitter arranges only the first two children; extra children retain caller geometry.
-    box(FL_FLAT_BOX); resizable(this);
+    : KLayoutGroup(x, y, w, h, label, 0, 6) {}
+
+void KSplitterPane::setOrientation(KSplitterPaneOrientation orientation) {
+    orientation_ = orientation;
+    dragging_ = false;
+    relayout();
 }
 
-void KSplitterPane::setOrientation(KSplitterPaneOrientation orientation) { orientation_ = orientation; layoutChildren(); redraw(); }
-void KSplitterPane::setRatio(double ratio) { ratio_ = ClampRatio(ratio); layoutChildren(); redraw(); }
+void KSplitterPane::setRatio(double ratio) {
+    ratio_ = ClampRatio(ratio);
+    relayout();
+}
+
 double KSplitterPane::ratio() const { return ratio_; }
+void KSplitterPane::setSpacing(int spacing) { changeSpacing(spacing); }
+void KSplitterPane::setStretch(int index, int stretch) {
+    if (index >= 0 && index < 2) changeStretch(child(index), stretch);
+}
+void KSplitterPane::setStretch(Fl_Widget* widget, int stretch) { setStretch(find(widget), stretch); }
 
-void KSplitterPane::layoutChildren() {
-    if (children() < 2) return; const int divider = 6;
-    if (orientation_ == KSplitterPaneOrientation::Horizontal) {
-        const int first_w = static_cast<int>((w() - divider) * ratio_); child(0)->resize(x(), y(), first_w, h()); child(1)->resize(x() + first_w + divider, y(), w() - first_w - divider, h());
-    } else {
-        const int first_h = static_cast<int>((h() - divider) * ratio_); child(0)->resize(x(), y(), w(), first_h); child(1)->resize(x(), y() + first_h + divider, w(), h() - first_h - divider);
-    }
+void KSplitterPane::stretchChanged() {
+    if (children() < 2 || (!items_[0].stretch && !items_[1].stretch)) return;
+    const double first = std::max(1, items_[0].stretch);
+    ratio_ = ClampRatio(first / (first + std::max(1, items_[1].stretch)));
 }
 
-void KSplitterPane::draw() {
-    if (HasOnlyChildDamage(this) && !dragging_) {
-        // While not dragging, child-only updates belong entirely to pane
-        // contents; do not repaint the split surface or divider.
-        draw_children();
+KSize KSplitterPane::measure(Hint hint) const {
+    const bool horizontal = orientation_ == KSplitterPaneOrientation::Horizontal;
+    int main = 0, cross = 0, count = 0;
+    for (int i = 0; i < std::min(2, children()); ++i) {
+        if (!child(i)->visible()) continue;
+        main = Limit(main + (count++ ? spacing_ : 0) + HintValue(Constraint(items_[i], horizontal), hint));
+        cross = std::max(cross, HintValue(Constraint(items_[i], !horizontal), hint));
+    }
+    return horizontal ? KSize(main, cross) : KSize(cross, main);
+}
+
+void KSplitterPane::arrange(int x, int y, int w, int h) {
+    divider_w_ = divider_h_ = 0;
+    if (children() < 2 || !child(0)->visible() || !child(1)->visible()) {
+        dragging_ = false;
+        for (int i = 0; i < std::min(2, children()); ++i) {
+            if (child(i)->visible()) Place(child(i), x, y, std::min(w, Constraint(items_[i], true).maximum),
+                std::min(h, Constraint(items_[i], false).maximum));
+        }
         return;
     }
-    const KTheme& t = KThemeManager::instance().theme();
-    layoutChildren();
-    fl_color(t.panelBg);
-    fl_rectf(x(), y(), w(), h());
-    draw_children();
-    if (children() >= 2) {
-        fl_color(dragging_ ? t.primary : t.border);
-        if (orientation_ == KSplitterPaneOrientation::Horizontal) {
-            const int dx = child(0)->x() + child(0)->w();
-            fl_rectf(dx, y(), 6, h());
-        }
-        else {
-            const int dy = child(0)->y() + child(0)->h();
-            fl_rectf(x(), dy, w(), 6);
-        }
+    const bool horizontal = orientation_ == KSplitterPaneOrientation::Horizontal;
+    const int length = horizontal ? w : h;
+    const int divider = std::min(length, spacing_);
+    const int available = length - divider;
+    const Axis a = Constraint(items_[0], horizontal), b = Constraint(items_[1], horizontal);
+    int first = static_cast<int>(available * ratio_ + 0.5);
+    if (available < a.minimum + b.minimum) {
+        first = static_cast<int>(1LL * available * a.minimum / (a.minimum + b.minimum));
+    } else {
+        first = std::min(a.maximum, std::max(first, available - b.maximum));
+        first = std::max(a.minimum, std::min(first, available - b.minimum));
     }
+    const int second = std::min(b.maximum, available - first);
+    const int cross_a = Constraint(items_[0], !horizontal).maximum;
+    const int cross_b = Constraint(items_[1], !horizontal).maximum;
+    divider_x_ = x + (horizontal ? first : 0);
+    divider_y_ = y + (horizontal ? 0 : first);
+    divider_w_ = horizontal ? divider : w;
+    divider_h_ = horizontal ? h : divider;
+    if (horizontal) {
+        Place(child(0), x, y, first, std::min(h, cross_a));
+        Place(child(1), divider_x_ + divider, y, second, std::min(h, cross_b));
+    } else {
+        Place(child(0), x, y, std::min(w, cross_a), first);
+        Place(child(1), x, divider_y_ + divider, std::min(w, cross_b), second);
+    }
+}
+
+void KSplitterPane::drawFrame() {
+    if (divider_w_ <= 0 || divider_h_ <= 0) return;
+    const auto& theme = KThemeManager::instance().theme();
+    fl_color(dragging_ ? theme.primary : theme.border);
+    fl_rectf(divider_x_, divider_y_, divider_w_, divider_h_);
 }
 
 int KSplitterPane::handle(int event) {
-    if (children() < 2) return Fl_Group::handle(event); const int divider = 6; const int dx = child(0)->x() + child(0)->w(); const int dy = child(0)->y() + child(0)->h();
-    const bool hit = orientation_ == KSplitterPaneOrientation::Horizontal ? (Fl::event_x() >= dx && Fl::event_x() <= dx + divider) : (Fl::event_y() >= dy && Fl::event_y() <= dy + divider);
-    if (event == FL_PUSH && hit) { dragging_ = true; return 1; }
-    if (event == FL_RELEASE && dragging_) { dragging_ = false; redraw(); return 1; }
-    if (event == FL_DRAG && dragging_) { setRatio(orientation_ == KSplitterPaneOrientation::Horizontal ? static_cast<double>(Fl::event_x() - x()) / std::max(1, w()) : static_cast<double>(Fl::event_y() - y()) / std::max(1, h())); return 1; }
+    const bool horizontal = orientation_ == KSplitterPaneOrientation::Horizontal;
+    const int pointer = horizontal ? Fl::event_x() : Fl::event_y();
+    if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
+        activate();
+        if (Fl::event_inside(divider_x_, divider_y_, divider_w_, divider_h_)) {
+            dragging_ = true;
+            drag_offset_ = pointer - (horizontal ? divider_x_ : divider_y_);
+            redraw();
+            return 1;
+        }
+    }
+    if (event == FL_RELEASE && dragging_) {
+        dragging_ = false;
+        redraw();
+        return 1;
+    }
+    if (event == FL_DRAG && dragging_) {
+        const int start = horizontal ? x() + margins_.left : y() + margins_.top;
+        const int available = horizontal ? w() - margins_.left - margins_.right - divider_w_ :
+            h() - margins_.top - margins_.bottom - divider_h_;
+        if (available > 0) setRatio(static_cast<double>(pointer - start - drag_offset_) / available);
+        return 1;
+    }
     return Fl_Group::handle(event);
 }
-
-void KSplitterPane::resize(int x, int y, int w, int h) { Fl_Group::resize(x, y, w, h); layoutChildren(); }
 
 KAccordion::KAccordion(int x, int y, int w, int h, const char* label)
     : Fl_Group(x, y, w, h, label), sections_(), active_index_(-1), header_height_(30) {
