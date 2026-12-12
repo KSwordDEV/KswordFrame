@@ -1,4 +1,5 @@
 #include "../KswordGUI/KLayout.h"
+#include "../KswordGUI/KDock.h"
 #include "Fl_Box.H"
 
 #include <cstdio>
@@ -17,6 +18,13 @@ struct Probe : Fl_Box {
         Fl_Box::resize(x, y, w, h);
     }
 };
+
+int Mouse(Fl_Widget& target, int event, int x, int y) {
+    Fl::e_keysym = FL_Button + FL_LEFT_MOUSE;
+    Fl::e_x = x;
+    Fl::e_y = y;
+    return target.handle(event);
+}
 
 void TestBoxes() {
     KHBox box(10, 20, 103, 40);
@@ -141,6 +149,11 @@ void TestSplitter() {
     split.setStretch(a, 3);
     split.setStretch(1, 1);
     CHECK(split.ratio() == 0.75 && a->w() == 75 && b->x() == 98 && b->w() == 25);
+    CHECK(Mouse(split, FL_PUSH, 94, 40));
+    CHECK(Mouse(split, FL_DRAG, 69, 40));
+    CHECK(a->w() == 50 && b->w() == 50);
+    CHECK(Mouse(split, FL_RELEASE, 69, 40));
+    split.setRatio(0.75);
     split.setSizeHints(b, {40, 30}, {50, 50}, {200, 200});
     CHECK(a->w() == 60 && b->w() == 40 && split.minimumSizeHint().width == 60);
     split.setOrientation(KSplitterPaneOrientation::Vertical);
@@ -158,6 +171,48 @@ void TestSplitter() {
     split.setRatio(2);
     CHECK(split.ratio() == 0.9);
 }
+
+bool Inside(Fl_Widget* child, Fl_Widget* parent) {
+    return child->w() >= 0 && child->h() >= 0 && child->x() >= parent->x() && child->y() >= parent->y()
+        && child->x() + child->w() <= parent->x() + parent->w()
+        && child->y() + child->h() <= parent->y() + parent->h();
+}
+
+void TestDock() {
+    KDockManager manager(0, 0, 400, 300);
+    manager.end();
+    auto* a = new Probe;
+    auto* b = new Probe;
+    auto* first = KCreateDockWidget("First", a);
+    auto* last = KCreateDockWidget("Last", b);
+    manager.addDockWidget(KDockAreaPosition::Center, first);
+    manager.tabifyDockWidget(first, last);
+    auto* center = manager.area(KDockAreaPosition::Center);
+    CHECK(!first->visible() && last->visible());
+    a->calls = b->calls = 0;
+    manager.resize(10, 20, 500, 360);
+    CHECK(a->calls == 0 && b->calls == 1);
+    center->setActiveIndex(0);
+    CHECK(a->calls == 1 && first->visible() && !last->visible());
+    CHECK(Inside(a, first) && Inside(first, center));
+    manager.resize(0, 0, 51, 80);
+    CHECK(Mouse(*center, FL_PUSH, 26, 5) && center->activeIndex() == 1);
+    Mouse(*center, FL_RELEASE, 26, 5);
+    CHECK(Mouse(*center, FL_PUSH, 25, 5) && center->activeIndex() == 0);
+    Mouse(*center, FL_RELEASE, 25, 5);
+    manager.splitDockWidget(first, last, KDockDropSide::Right);
+    CHECK(first->dockArea() != last->dockArea());
+    const auto layout = manager.saveLayout();
+    CHECK(manager.restoreLayout(layout));
+    for (int size : { 0, 1, 8, 30, 49, 77, 500 }) {
+        manager.resize(3, 4, size, size);
+        for (auto* dock : { first, last }) {
+            CHECK(Inside(dock->dockArea(), &manager));
+            CHECK(Inside(dock, dock->dockArea()) && Inside(dock->child(0), dock));
+        }
+        CHECK(first->dockArea()->w() + last->dockArea()->w() == size);
+    }
+}
 }
 
 int RunLayoutTests() {
@@ -165,6 +220,7 @@ int RunLayoutTests() {
     TestStack();
     TestGrid();
     TestSplitter();
+    TestDock();
     std::printf("Layout tests: %d failures\n", failures);
     return failures ? 1 : 0;
 }

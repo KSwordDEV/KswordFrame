@@ -923,10 +923,10 @@ void KDockWidget::layoutContent() {
     // Docked widgets have no internal title bar because KDockArea already draws
     // the tab strip. Floating widgets keep a title bar for drag/close controls.
     const int title_h = isFloating() ? kTitleHeight : 0;
-    int client_x = x() + kMargin;
-    int client_y = y() + title_h + kMargin;
-    int client_w = std::max(kMinClientSize, w() - kMargin * 2);
-    int client_h = std::max(kMinClientSize, h() - title_h - kMargin * 2);
+    int client_x = x() + std::min(w(), kMargin);
+    int client_y = y() + std::min(h(), title_h + kMargin);
+    int client_w = std::max(0, w() - kMargin * 2);
+    int client_h = std::max(0, h() - title_h - kMargin * 2);
     // Only issue a real resize when geometry changed. This avoids needless
     // virtual resize callbacks from child Fl_Group widgets during tab changes.
     const bool geometry_changed = content_->x() != client_x || content_->y() != client_y ||
@@ -935,7 +935,7 @@ void KDockWidget::layoutContent() {
     if (geometry_changed) {
         content_->resize(client_x, client_y, client_w, client_h);
     }
-    content_->show();
+    if (was_hidden) content_->show();
     if (geometry_changed || was_hidden) {
         redraw();
     }
@@ -976,7 +976,7 @@ bool KDockWidget::floatingCenterRootPoint(int& root_x, int& root_y) const {
     return true;
 }
 void KDockWidget::resize(int x, int y, int w, int h) {
-    Fl_Group::resize(x, y, w, h);
+    Fl_Widget::resize(x, y, std::max(0, w), std::max(0, h));
     layoutContent();
 }
 void KDockWidget::detachFloatingWindow() {
@@ -1157,11 +1157,16 @@ void KDockArea::draw() {
     fl_rect(x(), y(), w(), h());
     // Draw tabs before children; inactive docks are hidden by layoutDocks().
     int count = dockCount();
-    if (count > 0) {
-        int tab_w = std::max(40, w() / count);
+    if (count > 0 && w() > 0 && h() > 0) {
+        fl_push_clip(x(), y(), w(), std::min(h(), kTabHeight));
+        // Rounded-up boundaries are the inverse of tabIndexAt's floor.
+        const auto edge = [this, count](int i) {
+            return x() + static_cast<int>((1LL * i * w() + count - 1) / count);
+        };
         for (int i = 0; i < count; ++i) {
-            int tx = x() + i * tab_w;
-            int tw = (i == count - 1) ? (x() + w() - tx) : tab_w;
+            const int tx = edge(i);
+            const int tw = edge(i + 1) - tx;
+            if (tw <= 0) continue;
             bool selected = (i == active_index_);
             bool hovered = (i == hover_index_);
             Fl_Color tab_fill = selected ? kColorPrimary()
@@ -1177,8 +1182,10 @@ void KDockArea::draw() {
             fl_color(selected ? FL_WHITE : (hovered ? kColorText() : kColorMuted()));
             fl_font(FL_HELVETICA, 12);
             const char* tab_label = docks_[i] ? docks_[i]->title().c_str() : "";
-            fl_draw(tab_label, tx + 6, y(), std::max(0, tw - 12), kTabHeight, FL_ALIGN_LEFT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+            if (tw > 12) fl_draw(tab_label, tx + 6, y(), tw - 12, kTabHeight,
+                FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
         }
+        fl_pop_clip();
     }
     draw_children();
 }
@@ -1376,48 +1383,40 @@ void KDockArea::layoutDocks() {
         return;
     }
     ScopedLayoutFlag guard(layouting_docks_);
-    int content_x = x() + 1;
-    int content_y = y() + (dockCount() > 0 ? kTabHeight : 1);
-    int content_w = std::max(kMinClientSize, w() - 2);
-    int content_h = std::max(kMinClientSize, h() - (dockCount() > 0 ? kTabHeight : 1) - 1);
+    const int content_x = x() + std::min(w(), 1);
+    const int content_y = y() + std::min(h(), kTabHeight);
+    const int content_w = std::max(0, w() - 2);
+    const int content_h = std::max(0, h() - kTabHeight - 1);
     for (int i = 0; i < dockCount(); ++i) {
         KDockWidget* dock = docks_[i];
         if (!dock) {
             continue;
         }
-        // Geometry checks keep inactive tabs from receiving redundant resize
-        // calls and reduce the chance of reentrant FLTK group layout.
+        // Defer the entire inactive subtree until selection.
+        if (i != active_index_) {
+            if (dock->visible()) dock->hide();
+            continue;
+        }
         if (dock->x() != content_x || dock->y() != content_y ||
             dock->w() != content_w || dock->h() != content_h) {
             dock->resize(content_x, content_y, content_w, content_h);
         }
-        dock->setDockArea(this);
-        if (i == active_index_) {
-            dock->show();
-        }
-        else {
-            dock->hide();
-        }
+        if (!dock->visible()) dock->show();
     }
 }
 void KDockArea::resize(int x, int y, int w, int h) {
-    Fl_Group::resize(x, y, w, h);
+    Fl_Widget::resize(x, y, std::max(0, w), std::max(0, h));
     layoutDocks();
 }
 int KDockArea::tabIndexAt(int local_x, int local_y) const {
-    if (local_y < 0 || local_y >= kTabHeight || local_x < 0 || local_x >= w()) {
+    if (local_y < 0 || local_y >= std::min(h(), kTabHeight) || local_x < 0 || local_x >= w()) {
         return -1;
     }
     int count = dockCount();
     if (count <= 0) {
         return -1;
     }
-    int tab_w = std::max(40, w() / count);
-    int index = local_x / tab_w;
-    if (index >= count) {
-        index = count - 1;
-    }
-    return index;
+    return static_cast<int>(1LL * local_x * count / w());
 }
 KDockManager::KDockManager(int x, int y, int w, int h, const char* label)
     : Fl_Group(x, y, w, h, label),
@@ -1656,11 +1655,16 @@ void KDockManager::layoutAreas() {
             dock_area->resize(0, 0, 1, 1);
         }
     }
-    layoutNode(root_node_, x(), y(), std::max(1, w()), std::max(1, h()));
+    layoutNode(root_node_, x(), y(), w(), h());
 }
 void KDockManager::resize(int x, int y, int w, int h) {
-    Fl_Group::resize(x, y, w, h);
-    layoutAreas();
+    if (this->x() == x && this->y() == y && this->w() == w && this->h() == h) return;
+    Fl_Widget::resize(x, y, std::max(0, w), std::max(0, h));
+    // Resizing cannot change tree membership. Avoid searching the entire
+    // split tree once per registered area on each mouse move.
+    if (layouting_areas_) return;
+    ScopedLayoutFlag guard(layouting_areas_);
+    layoutNode(root_node_, x, y, this->w(), this->h());
 }
 void KDockManager::rememberDock(KDockWidget* widget) {
     if (!widget) {
@@ -2322,26 +2326,27 @@ void KDockManager::layoutNode(KDockLayoutNode* node, int node_x, int node_y, int
         bool should_show = (node == root_node_) || dock_area->dockCount() > 0;
         if (dock_area->x() != node_x || dock_area->y() != node_y ||
             dock_area->w() != node_w || dock_area->h() != node_h) {
-            dock_area->resize(node_x, node_y, std::max(1, node_w), std::max(1, node_h));
+            dock_area->resize(node_x, node_y, node_w, node_h);
         }
-        should_show ? dock_area->show() : dock_area->hide();
-        dock_area->layoutDocks();
+        if (should_show != !!dock_area->visible()) {
+            should_show ? dock_area->show() : dock_area->hide();
+        }
         return;
     }
     int ratio = ClampSize(node->first_ratio, 100, 900);
     if (node->orientation == KDockSplitOrientation::Horizontal) {
         int first_w = (node_w <= kMinClientSize * 2)
-            ? std::max(1, node_w / 2)
-            : ClampSize(node_w * ratio / 1000, kMinClientSize, node_w - kMinClientSize);
-        int second_w = std::max(1, node_w - first_w);
+            ? node_w / 2
+            : ClampSize(static_cast<int>(1LL * node_w * ratio / 1000), kMinClientSize, node_w - kMinClientSize);
+        int second_w = node_w - first_w;
         layoutNode(node->first, node_x, node_y, first_w, node_h);
         layoutNode(node->second, node_x + first_w, node_y, second_w, node_h);
     }
     else {
         int first_h = (node_h <= kMinClientSize * 2)
-            ? std::max(1, node_h / 2)
-            : ClampSize(node_h * ratio / 1000, kMinClientSize, node_h - kMinClientSize);
-        int second_h = std::max(1, node_h - first_h);
+            ? node_h / 2
+            : ClampSize(static_cast<int>(1LL * node_h * ratio / 1000), kMinClientSize, node_h - kMinClientSize);
+        int second_h = node_h - first_h;
         layoutNode(node->first, node_x, node_y, node_w, first_h);
         layoutNode(node->second, node_x, node_y + first_h, node_w, second_h);
     }
