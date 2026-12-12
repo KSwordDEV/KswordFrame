@@ -85,7 +85,8 @@ KLayoutItem::KLayoutItem()
     column_span(1),
     has_minimum_size(false),
     has_preferred_size(false),
-    has_maximum_size(false) {
+    has_maximum_size(false),
+    has_grid_position(false) {
     // Empty metadata is safe for vector storage and ignored until a widget is set.
 }
 
@@ -100,36 +101,346 @@ KLayoutItem::KLayoutItem(Fl_Widget* widget_value)
     }
 }
 
-KStack::KStack(int x, int y, int w, int h, const char* label) : Fl_Group(x, y, w, h, label), active_index_(0) {
-    // Stack is a normal FLTK container; callers add page children between begin()/end().
-    box(FL_FLAT_BOX); resizable(this);
+namespace {
+int Limit(long long value) {
+    return static_cast<int>(std::max(0LL, std::min<long long>(kKLayoutMaximumSize, value)));
 }
 
-void KStack::setActiveIndex(int index) { active_index_ = children() == 0 ? -1 : std::max(0, std::min(index, children() - 1)); layoutChildren(); redraw(); }
-int KStack::activeIndex() const { return children() == 0 ? -1 : active_index_; }
+struct Axis {
+    int minimum = 0;
+    int preferred = 0;
+    int maximum = kKLayoutMaximumSize;
+    int weight = 1;
+    int size = 0;
+    int position = 0;
+};
 
-void KStack::layoutChildren() {
-    // Only the active page is visible; every page is resized to fill the stack content box.
-    if (children() == 0) { active_index_ = -1; return; }
-    active_index_ = std::max(0, std::min(active_index_, children() - 1));
-    for (int i = 0; i < children(); ++i) { child(i)->resize(x() + 1, y() + 1, std::max(0, w() - 2), std::max(0, h() - 2)); i == active_index_ ? child(i)->show() : child(i)->hide(); }
+int HintValue(const Axis& axis, KLayoutGroup::Hint hint) {
+    if (hint == KLayoutGroup::Hint::Minimum) return axis.minimum;
+    if (hint == KLayoutGroup::Hint::Maximum) return axis.maximum;
+    return axis.preferred;
 }
 
-void KStack::draw() {
-    if (HasOnlyChildDamage(this)) {
-        // Child repaint only: keep the stack shell untouched and let FLTK draw
-        // the damaged page widgets so sibling content is not erased.
-        draw_children();
-        return;
+Axis Constraint(const KLayoutItem& item, bool horizontal) {
+    const auto& policy = item.size_policy;
+    const auto type = horizontal ? policy.horizontalPolicy() : policy.verticalPolicy();
+    Axis axis;
+    axis.minimum = Limit(horizontal ? item.minimum_size.width : item.minimum_size.height);
+    axis.maximum = std::max(axis.minimum, Limit(horizontal ? item.maximum_size.width : item.maximum_size.height));
+    const int preferred = horizontal ? item.preferred_size.width : item.preferred_size.height;
+    axis.preferred = std::max(axis.minimum, std::min(axis.maximum, preferred));
+    if (type == KSizePolicyType::Fixed || type == KSizePolicyType::Minimum) axis.minimum = axis.preferred;
+    if (type == KSizePolicyType::Fixed) axis.maximum = axis.preferred;
+    axis.weight = item.stretch > 0 ? item.stretch :
+        (horizontal ? policy.horizontalStretch() : policy.verticalStretch());
+    return axis;
+}
+
+void Place(Fl_Widget* child, int x, int y, int w, int h) {
+    if (child->x() != x || child->y() != y || child->w() != w || child->h() != h)
+        child->resize(x, y, w, h);
+}
+
+int FitGap(int length, int count, int gap) {
+    return count > 1 ? std::min(gap, length / (count - 1)) : 0;
+}
+
+// Reserve minima, then share the remaining pixels by weight. Keep division
+// remainders in the next share, and redistribute any space released by caps.
+void Distribute(std::vector<Axis>& axes, int length, int gap) {
+    const int count = static_cast<int>(axes.size());
+    if (count == 0) return;
+    gap = FitGap(length, count, gap);
+    int remaining = length - gap * (count - 1);
+    long long minimum = 0;
+    for (const auto& axis : axes) minimum += axis.minimum;
+    const bool compressed = minimum > remaining;
+    for (auto& axis : axes) {
+        axis.size = compressed && minimum > 0
+            ? static_cast<int>(1LL * remaining * axis.minimum / minimum) : axis.minimum;
+        remaining -= axis.size;
+        minimum -= axis.minimum;
     }
-    const KTheme& t = KThemeManager::instance().theme();
-    layoutChildren();
-    fl_color(t.panelBg);
+
+    while (remaining > 0) {
+        long long weights = 0;
+        int available = 0;
+        for (const auto& axis : axes) {
+            if (axis.size < axis.maximum) {
+                weights += axis.weight;
+                ++available;
+            }
+        }
+        if (!available) break;
+        const bool equal = weights == 0;
+        if (equal) weights = available;
+        int budget = remaining;
+        for (auto& axis : axes) {
+            if (axis.size == axis.maximum) continue;
+            const int weight = equal ? 1 : axis.weight;
+            if (!weight) continue;
+            const int share = static_cast<int>(1LL * budget * weight / weights);
+            const int added = std::min(share, axis.maximum - axis.size);
+            axis.size += added;
+            remaining -= added;
+            budget -= share;
+            weights -= weight;
+        }
+    }
+    int offset = 0;
+    for (auto& axis : axes) {
+        axis.position = offset;
+        offset += axis.size + gap;
+    }
+}
+}
+
+KLayoutGroup::Item::Item(Fl_Widget* child) : KLayoutItem(child) {}
+
+KLayoutGroup::KLayoutGroup(int x, int y, int w, int h, const char* label, int padding, int spacing)
+    : Fl_Group(x, y, w, h, label), spacing_(spacing), margins_(padding, padding, padding, padding) {
+    box(FL_FLAT_BOX);
+    clip_children(1);
+}
+
+// FLTK also calls these hooks for begin/end construction and reparenting.
+int KLayoutGroup::on_insert(Fl_Widget* widget, int index) {
+    items_.emplace(items_.begin() + index, widget);
+    dirty_ = true;
+    return index;
+}
+
+int KLayoutGroup::on_move(int from, int to) {
+    auto item = items_[from];
+    items_.erase(items_.begin() + from);
+    // FLTK passes the insertion slot before removing the old child.
+    items_.insert(items_.begin() + (to > from ? to - 1 : to), item);
+    dirty_ = true;
+    return to;
+}
+
+void KLayoutGroup::on_remove(int index) {
+    items_.erase(items_.begin() + index);
+    dirty_ = true;
+}
+
+KLayoutGroup::Item* KLayoutGroup::ensureItem(Fl_Widget* widget) {
+    if (!widget || widget->contains(this)) return nullptr;
+    if (widget->parent() != this) add(widget);
+    if (!items_.empty() && items_.back().widget == widget) return &items_.back();
+    const int index = find(widget);
+    return index < children() ? &items_[index] : nullptr;
+}
+
+void KLayoutGroup::addWidget(Fl_Widget* widget, int stretch) {
+    if (auto* item = ensureItem(widget)) {
+        item->stretch = std::max(0, stretch);
+        stretchChanged();
+        relayout();
+    }
+}
+
+void KLayoutGroup::setContentsMargins(int left, int top, int right, int bottom) {
+    margins_ = KMargins(Limit(left), Limit(top), Limit(right), Limit(bottom));
+    relayout();
+}
+
+void KLayoutGroup::setSizePolicy(Fl_Widget* widget, const KSizePolicy& policy) {
+    if (auto* item = ensureItem(widget)) {
+        item->size_policy = policy;
+        relayout();
+    }
+}
+
+void KLayoutGroup::setSizeHints(Fl_Widget* widget, const KSize& minimum, const KSize& preferred, const KSize& maximum) {
+    if (auto* item = ensureItem(widget)) {
+        item->minimum_size = minimum;
+        item->preferred_size = preferred;
+        item->maximum_size = maximum;
+        item->has_minimum_size = item->has_preferred_size = item->has_maximum_size = true;
+        relayout();
+    }
+}
+
+void KLayoutGroup::changeSpacing(int spacing) {
+    spacing_ = Limit(spacing);
+    relayout();
+}
+
+void KLayoutGroup::changeStretch(Fl_Widget* widget, int stretch) {
+    if (!widget || widget->parent() != this) return;
+    items_[find(widget)].stretch = std::max(0, stretch);
+    stretchChanged();
+    relayout();
+}
+
+void KLayoutGroup::invalidate() {
+    dirty_ = true;
+    redraw();
+}
+
+void KLayoutGroup::relayout() {
+    invalidate();
+    activate();
+}
+
+bool KLayoutGroup::activate() {
+    if (arranging_) return false;
+    if (!dirty_) {
+        // FLTK permits direct hide/show and manual child resize without a
+        // notification to the layout. Check these before reusing geometry.
+        for (const auto& item : items_) {
+            const auto* child = item.widget;
+            if (item.visible != !!child->visible() || child->x() != item.x || child->y() != item.y ||
+                child->w() != item.width || child->h() != item.height) {
+                dirty_ = true;
+                break;
+            }
+        }
+    }
+    if (!dirty_) return false;
+    arranging_ = true;
+    dirty_ = false;
+    const int width = std::max(0, w()), height = std::max(0, h());
+    arrange(x() + std::min(width, margins_.left), y() + std::min(height, margins_.top),
+        std::max(0, width - margins_.left - margins_.right),
+        std::max(0, height - margins_.top - margins_.bottom));
+    for (auto& item : items_) {
+        const auto* child = item.widget;
+        item.visible = !!child->visible();
+        item.x = child->x();
+        item.y = child->y();
+        item.width = child->w();
+        item.height = child->h();
+    }
+    arranging_ = false;
+    return true;
+}
+
+void KLayoutGroup::layoutChildren() { activate(); }
+
+KSize KLayoutGroup::withMargins(Hint hint) const {
+    const KSize size = measure(hint);
+    return KSize(Limit(size.width + margins_.left + margins_.right),
+        Limit(size.height + margins_.top + margins_.bottom));
+}
+
+KSize KLayoutGroup::minimumSizeHint() const { return withMargins(Hint::Minimum); }
+KSize KLayoutGroup::preferredSizeHint() const { return withMargins(Hint::Preferred); }
+KSize KLayoutGroup::maximumSizeHint() const { return withMargins(Hint::Maximum); }
+KSize KLayoutGroup::sizeHint() const { return preferredSizeHint(); }
+
+void KLayoutGroup::drawFrame() {
+    DrawBorder(x(), y(), w(), h(), KThemeManager::instance().theme().border);
+}
+
+void KLayoutGroup::draw() {
+    const bool changed = activate();
+    if (HasOnlyChildDamage(this)) {
+        if (!changed) {
+            draw_children();
+            return;
+        }
+        // A newly shown child can change every sibling's bounds.
+        damage(FL_DAMAGE_ALL);
+    }
+    fl_color(KThemeManager::instance().theme().panelBg);
     fl_rectf(x(), y(), w(), h());
-    DrawBorder(x(), y(), w(), h(), t.border);
+    drawFrame();
     draw_children();
 }
-void KStack::resize(int x, int y, int w, int h) { Fl_Group::resize(x, y, w, h); layoutChildren(); }
+
+void KLayoutGroup::resize(int x, int y, int w, int h) {
+    // Managed children must only see the final geometry, never Fl_Group's
+    // intermediate proportional resize (especially expensive for nested groups).
+    if (x != this->x() || y != this->y() || w != this->w() || h != this->h()) {
+        Fl_Widget::resize(x, y, w, h);
+        dirty_ = true;
+    }
+    activate();
+}
+
+KStack::KStack(int x, int y, int w, int h, const char* label)
+    : KLayoutGroup(x, y, w, h, label, 1, 0) {}
+
+void KStack::setActiveIndex(int index) {
+    active_index_ = std::max(0, std::min(index, children() - 1));
+    relayout();
+}
+
+int KStack::activeIndex() const { return std::min(active_index_, children() - 1); }
+
+KSize KStack::measure(Hint hint) const {
+    KSize result;
+    for (const auto& item : items_) {
+        const Axis horizontal = Constraint(item, true), vertical = Constraint(item, false);
+        result.width = std::max(result.width, HintValue(horizontal, hint));
+        result.height = std::max(result.height, HintValue(vertical, hint));
+    }
+    return result;
+}
+
+void KStack::arrange(int x, int y, int w, int h) {
+    active_index_ = std::max(0, activeIndex());
+    for (int i = 0; i < children(); ++i) {
+        auto& item = items_[i];
+        if (i != active_index_) {
+            if (item.widget->visible()) item.widget->hide();
+            continue;
+        }
+        Place(item.widget, x, y, std::min(w, Constraint(item, true).maximum),
+            std::min(h, Constraint(item, false).maximum));
+        if (!item.widget->visible()) item.widget->show();
+    }
+}
+
+KBoxLayout::KBoxLayout(int x, int y, int w, int h, const char* label, bool horizontal)
+    : KLayoutGroup(x, y, w, h, label, 8, 8), horizontal_(horizontal) {}
+
+KHBox::KHBox(int x, int y, int w, int h, const char* label) : KBoxLayout(x, y, w, h, label, true) {}
+KVBox::KVBox(int x, int y, int w, int h, const char* label) : KBoxLayout(x, y, w, h, label, false) {}
+
+void KBoxLayout::setSpacing(int spacing) { changeSpacing(spacing); }
+void KBoxLayout::setGap(int gap) { setSpacing(gap); }
+void KBoxLayout::setPadding(int padding) { setContentsMargins(padding, padding, padding, padding); }
+
+void KBoxLayout::setStretch(int index, int stretch) {
+    for (const auto& item : items_) {
+        if (item.widget->visible() && index-- == 0) {
+            changeStretch(item.widget, stretch);
+            return;
+        }
+    }
+}
+
+void KBoxLayout::setStretch(Fl_Widget* widget, int stretch) { changeStretch(widget, stretch); }
+
+KSize KBoxLayout::measure(Hint hint) const {
+    int main = 0, cross = 0, count = 0;
+    for (const auto& item : items_) {
+        if (!item.widget->visible()) continue;
+        main = Limit(main + (count++ ? spacing_ : 0) + HintValue(Constraint(item, horizontal_), hint));
+        cross = std::max(cross, HintValue(Constraint(item, !horizontal_), hint));
+    }
+    return horizontal_ ? KSize(main, cross) : KSize(cross, main);
+}
+
+void KBoxLayout::arrange(int x, int y, int w, int h) {
+    std::vector<Axis> axes;
+    axes.reserve(items_.size());
+    for (const auto& item : items_) {
+        if (item.widget->visible()) axes.push_back(Constraint(item, horizontal_));
+    }
+    Distribute(axes, horizontal_ ? w : h, spacing_);
+    size_t index = 0;
+    for (const auto& item : items_) {
+        if (!item.widget->visible()) continue;
+        const auto& axis = axes[index++];
+        const int cap = Constraint(item, !horizontal_).maximum;
+        if (horizontal_) Place(item.widget, x + axis.position, y, axis.size, std::min(h, cap));
+        else Place(item.widget, x, y + axis.position, std::min(w, cap), axis.size);
+    }
+}
 
 KGridLayout::KGridLayout(int x, int y, int w, int h, const char* label) : Fl_Group(x, y, w, h, label), rows_(1), columns_(1), spacing_(8), margins_(8, 8, 8, 8), dirty_(true) {
     // Grid metadata is simple and deterministic so child ordering matches FLTK child order.
@@ -170,72 +481,6 @@ void KGridLayout::draw() {
     draw_children();
 }
 void KGridLayout::resize(int x, int y, int w, int h) { Fl_Group::resize(x, y, w, h); layoutChildren(); }
-
-KVBox::KVBox(int x, int y, int w, int h, const char* label) : Fl_Group(x, y, w, h, label), spacing_(8), margins_(8, 8, 8, 8), dirty_(true) {
-    // VBox distributes available height evenly across currently visible children.
-    box(FL_FLAT_BOX); resizable(this);
-}
-
-void KVBox::setSpacing(int spacing) { spacing_ = std::max(0, spacing); dirty_ = true; layoutChildren(); redraw(); }
-void KVBox::setGap(int gap) { setSpacing(gap); }
-void KVBox::setContentsMargins(int left, int top, int right, int bottom) { margins_ = KMargins(std::max(0, left), std::max(0, top), std::max(0, right), std::max(0, bottom)); dirty_ = true; layoutChildren(); redraw(); }
-void KVBox::setPadding(int padding) { const int safe = std::max(0, padding); setContentsMargins(safe, safe, safe, safe); }
-
-void KVBox::layoutChildren() {
-    int visible_count = 0; for (int i = 0; i < children(); ++i) if (child(i)->visible()) ++visible_count;
-    const int content_h = h() - margins_.top - margins_.bottom - spacing_ * (visible_count - 1);
-    const int item_h = visible_count == 0 ? 0 : std::max(1, content_h / visible_count);
-    int cy = y() + margins_.top; for (int i = 0; i < children(); ++i) if (child(i)->visible()) { child(i)->resize(x() + margins_.left, cy, std::max(1, w() - margins_.left - margins_.right), item_h); cy += item_h + spacing_; }
-}
-
-void KVBox::draw() {
-    if (HasOnlyChildDamage(this)) {
-        // A child editor can redraw independently; repainting the VBox panel
-        // would wipe neighboring children until the next full expose.
-        draw_children();
-        return;
-    }
-    const KTheme& t = KThemeManager::instance().theme();
-    layoutChildren();
-    fl_color(t.panelBg);
-    fl_rectf(x(), y(), w(), h());
-    DrawBorder(x(), y(), w(), h(), t.border);
-    draw_children();
-}
-void KVBox::resize(int x, int y, int w, int h) { Fl_Group::resize(x, y, w, h); layoutChildren(); }
-
-KHBox::KHBox(int x, int y, int w, int h, const char* label) : Fl_Group(x, y, w, h, label), spacing_(8), margins_(8, 8, 8, 8), dirty_(true) {
-    // HBox distributes available width evenly across currently visible children.
-    box(FL_FLAT_BOX); resizable(this);
-}
-
-void KHBox::setSpacing(int spacing) { spacing_ = std::max(0, spacing); dirty_ = true; layoutChildren(); redraw(); }
-void KHBox::setGap(int gap) { setSpacing(gap); }
-void KHBox::setContentsMargins(int left, int top, int right, int bottom) { margins_ = KMargins(std::max(0, left), std::max(0, top), std::max(0, right), std::max(0, bottom)); dirty_ = true; layoutChildren(); redraw(); }
-void KHBox::setPadding(int padding) { const int safe = std::max(0, padding); setContentsMargins(safe, safe, safe, safe); }
-
-void KHBox::layoutChildren() {
-    int visible_count = 0; for (int i = 0; i < children(); ++i) if (child(i)->visible()) ++visible_count;
-    const int content_w = w() - margins_.left - margins_.right - spacing_ * (visible_count - 1);
-    const int item_w = visible_count == 0 ? 0 : std::max(1, content_w / visible_count);
-    int cx = x() + margins_.left; for (int i = 0; i < children(); ++i) if (child(i)->visible()) { child(i)->resize(cx, y() + margins_.top, item_w, std::max(1, h() - margins_.top - margins_.bottom)); cx += item_w + spacing_; }
-}
-
-void KHBox::draw() {
-    if (HasOnlyChildDamage(this)) {
-        // Preserve the HBox background and siblings during child-only focus or
-        // selection repaints.
-        draw_children();
-        return;
-    }
-    const KTheme& t = KThemeManager::instance().theme();
-    layoutChildren();
-    fl_color(t.panelBg);
-    fl_rectf(x(), y(), w(), h());
-    DrawBorder(x(), y(), w(), h(), t.border);
-    draw_children();
-}
-void KHBox::resize(int x, int y, int w, int h) { Fl_Group::resize(x, y, w, h); layoutChildren(); }
 
 KSplitterPane::KSplitterPane(int x, int y, int w, int h, const char* label)
     : Fl_Group(x, y, w, h, label), orientation_(KSplitterPaneOrientation::Horizontal), ratio_(0.5), dragging_(false) {

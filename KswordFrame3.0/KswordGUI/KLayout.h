@@ -105,49 +105,91 @@ struct KLayoutItem {
     bool has_grid_position;
 };
 
-// KStack is a page stack container that shows exactly one child at a time.
-class KStack : public Fl_Group {
+// Common FLTK child tracking and size constraints for managed layouts.
+class KLayoutGroup : public Fl_Group {
 public:
-    // Creates a stack container; callers add child pages with normal FLTK grouping.
-    KStack(int x, int y, int w, int h, const char* label = nullptr);
-    // Adds a page widget, stores optional stretch metadata, and returns no value.
     void addWidget(Fl_Widget* widget, int stretch = 0);
-    // Sets content margins around every page and returns no value.
     void setContentsMargins(int left, int top, int right, int bottom);
-    // Sets a child policy record; the widget is added when it is not already a child.
     void setSizePolicy(Fl_Widget* widget, const KSizePolicy& policy);
-    // Sets explicit child hints consumed by sizeHint() and layout constraints.
     void setSizeHints(Fl_Widget* widget, const KSize& minimum, const KSize& preferred, const KSize& maximum);
-    // Marks cached child metadata dirty and returns no value.
     void invalidate();
-    // Synchronizes metadata and lays out children from the current stack size.
+    // Returns true only when a layout pass was needed.
     bool activate();
-    // Returns the maximum minimum size of all pages plus contents margins.
-    KSize minimumSizeHint() const;
-    // Returns the maximum preferred size of all pages plus contents margins.
-    KSize preferredSizeHint() const;
-    // Returns the maximum page limit plus contents margins.
-    KSize maximumSizeHint() const;
-    // Returns the preferred size hint, matching Qt naming.
-    KSize sizeHint() const;
-    // Sets visible page index, clamps to children, and returns no value.
-    void setActiveIndex(int index);
-    // Returns visible page index, or -1 when there are no children.
-    int activeIndex() const;
-    // Updates child visibility and geometry from the current parent rect; returns no value.
     void layoutChildren();
-    // Paints stack background and active child; returns no value.
+    KSize minimumSizeHint() const;
+    KSize preferredSizeHint() const;
+    KSize maximumSizeHint() const;
+    KSize sizeHint() const;
     void draw() override;
-    // Resizes the stack and active page; returns no value.
     void resize(int x, int y, int w, int h) override;
-private:
-    KLayoutItem* itemFor(Fl_Widget* widget);
-    const KLayoutItem* itemFor(const Fl_Widget* widget) const;
 
-    int active_index_;
+    enum class Hint { Minimum, Preferred, Maximum };
+protected:
+    KLayoutGroup(int x, int y, int w, int h, const char* label, int padding, int spacing);
+    struct Item : KLayoutItem {
+        explicit Item(Fl_Widget* child);
+        bool visible = false;
+        bool hidden_by_layout = false;
+        int x = 0, y = 0, width = 0, height = 0;
+    };
+    virtual KSize measure(Hint hint) const = 0;
+    virtual void arrange(int x, int y, int w, int h) = 0;
+    virtual void drawFrame();
+    virtual void stretchChanged() {}
+    void changeSpacing(int spacing);
+    void changeStretch(Fl_Widget* widget, int stretch);
+    void relayout();
+    Item* ensureItem(Fl_Widget* widget);
+    int on_insert(Fl_Widget* widget, int index) override;
+    int on_move(int from, int to) override;
+    void on_remove(int index) override;
+
+    int spacing_;
     KMargins margins_;
-    bool dirty_;
-    std::vector<KLayoutItem> items_;
+    std::vector<Item> items_;
+
+private:
+    KSize withMargins(Hint hint) const;
+    bool dirty_ = true;
+    bool arranging_ = false;
+};
+
+// KStack fills the content rectangle with one visible page at a time.
+class KStack : public KLayoutGroup {
+public:
+    KStack(int x, int y, int w, int h, const char* label = nullptr);
+    void setActiveIndex(int index);
+    int activeIndex() const;
+private:
+    KSize measure(Hint hint) const override;
+    void arrange(int x, int y, int w, int h) override;
+    int active_index_ = 0;
+};
+
+// Box layouts distribute space among visible children only.
+class KBoxLayout : public KLayoutGroup {
+public:
+    void setSpacing(int spacing);
+    void setGap(int gap);
+    void setPadding(int padding);
+    // Index is relative to visible children.
+    void setStretch(int index, int stretch);
+    void setStretch(Fl_Widget* widget, int stretch);
+protected:
+    KBoxLayout(int x, int y, int w, int h, const char* label, bool horizontal);
+    KSize measure(Hint hint) const override;
+    void arrange(int x, int y, int w, int h) override;
+    bool horizontal_;
+};
+
+class KVBox : public KBoxLayout {
+public:
+    KVBox(int x, int y, int w, int h, const char* label = nullptr);
+};
+
+class KHBox : public KBoxLayout {
+public:
+    KHBox(int x, int y, int w, int h, const char* label = nullptr);
 };
 
 // KGridLayout arranges children in a row/column grid with stretch, spacing, and margins.
@@ -216,108 +258,6 @@ private:
     std::vector<int> column_stretches_;
     std::vector<int> row_minimum_heights_;
     std::vector<int> column_minimum_widths_;
-    std::vector<KLayoutItem> items_;
-};
-
-// KVBox lays out child widgets vertically.
-class KVBox : public Fl_Group {
-public:
-    // Creates a vertical box container.
-    KVBox(int x, int y, int w, int h, const char* label = nullptr);
-    // Sets spacing between children and returns no value.
-    void setSpacing(int spacing);
-    // Compatibility wrapper for setSpacing(); returns no value.
-    void setGap(int gap);
-    // Sets content margins in left/top/right/bottom order and returns no value.
-    void setContentsMargins(int left, int top, int right, int bottom);
-    // Compatibility wrapper that applies the same inset on every side.
-    void setPadding(int padding);
-    // Adds a child widget with an optional vertical stretch factor.
-    void addWidget(Fl_Widget* widget, int stretch = 0);
-    // Sets child stretch by visible child index and returns no value.
-    void setStretch(int index, int stretch);
-    // Sets child stretch by widget pointer and returns no value.
-    void setStretch(Fl_Widget* widget, int stretch);
-    // Sets a child size policy; the widget is added when necessary.
-    void setSizePolicy(Fl_Widget* widget, const KSizePolicy& policy);
-    // Sets explicit child hints consumed by distribution and sizeHint().
-    void setSizeHints(Fl_Widget* widget, const KSize& minimum, const KSize& preferred, const KSize& maximum);
-    // Marks the layout dirty and returns no value.
-    void invalidate();
-    // Recomputes geometry from current parent size and returns whether it was dirty.
-    bool activate();
-    // Returns sum of child vertical minima plus margins and spacing.
-    KSize minimumSizeHint() const;
-    // Returns sum of child preferred heights plus margins and spacing.
-    KSize preferredSizeHint() const;
-    // Returns the combined maximum size; unbounded axes use kKLayoutMaximumSize.
-    KSize maximumSizeHint() const;
-    // Returns preferredSizeHint(), matching Qt naming.
-    KSize sizeHint() const;
-    // Lays out visible children top-to-bottom and returns no value.
-    void layoutChildren();
-    // Paints box surface and children; returns no value.
-    void draw() override;
-    // Resizes and relays out children; returns no value.
-    void resize(int x, int y, int w, int h) override;
-private:
-    KLayoutItem* itemFor(Fl_Widget* widget);
-    const KLayoutItem* itemFor(const Fl_Widget* widget) const;
-
-    int spacing_;
-    KMargins margins_;
-    bool dirty_;
-    std::vector<KLayoutItem> items_;
-};
-
-// KHBox lays out child widgets horizontally.
-class KHBox : public Fl_Group {
-public:
-    // Creates a horizontal box container.
-    KHBox(int x, int y, int w, int h, const char* label = nullptr);
-    // Sets spacing between children and returns no value.
-    void setSpacing(int spacing);
-    // Compatibility wrapper for setSpacing(); returns no value.
-    void setGap(int gap);
-    // Sets content margins in left/top/right/bottom order and returns no value.
-    void setContentsMargins(int left, int top, int right, int bottom);
-    // Compatibility wrapper that applies the same inset on every side.
-    void setPadding(int padding);
-    // Adds a child widget with an optional horizontal stretch factor.
-    void addWidget(Fl_Widget* widget, int stretch = 0);
-    // Sets child stretch by visible child index and returns no value.
-    void setStretch(int index, int stretch);
-    // Sets child stretch by widget pointer and returns no value.
-    void setStretch(Fl_Widget* widget, int stretch);
-    // Sets a child size policy; the widget is added when necessary.
-    void setSizePolicy(Fl_Widget* widget, const KSizePolicy& policy);
-    // Sets explicit child hints consumed by distribution and sizeHint().
-    void setSizeHints(Fl_Widget* widget, const KSize& minimum, const KSize& preferred, const KSize& maximum);
-    // Marks the layout dirty and returns no value.
-    void invalidate();
-    // Recomputes geometry from current parent size and returns whether it was dirty.
-    bool activate();
-    // Returns sum of child horizontal minima plus margins and spacing.
-    KSize minimumSizeHint() const;
-    // Returns sum of child preferred widths plus margins and spacing.
-    KSize preferredSizeHint() const;
-    // Returns the combined maximum size; unbounded axes use kKLayoutMaximumSize.
-    KSize maximumSizeHint() const;
-    // Returns preferredSizeHint(), matching Qt naming.
-    KSize sizeHint() const;
-    // Lays out visible children left-to-right and returns no value.
-    void layoutChildren();
-    // Paints box surface and children; returns no value.
-    void draw() override;
-    // Resizes and relays out children; returns no value.
-    void resize(int x, int y, int w, int h) override;
-private:
-    KLayoutItem* itemFor(Fl_Widget* widget);
-    const KLayoutItem* itemFor(const Fl_Widget* widget) const;
-
-    int spacing_;
-    KMargins margins_;
-    bool dirty_;
     std::vector<KLayoutItem> items_;
 };
 

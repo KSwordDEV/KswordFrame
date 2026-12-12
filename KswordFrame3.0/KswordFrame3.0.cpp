@@ -39,6 +39,7 @@ int KswordSuppressFltkCtypeAssert(int reportType, char* message, int* returnValu
 
 void GuiInitMain(const std::vector<std::string>& args, Fl_Window* MainWindow);
 int AsyncMain(const std::vector<std::string>& args);
+int RunLayoutTests();
 
 // main initializes the K theme layer, creates the FLTK window, then enters the event loop.
 int main(int argc, char** argv) {
@@ -51,6 +52,13 @@ int main(int argc, char** argv) {
         args.emplace_back(argv[i] ? argv[i] : "");
     }
 
+    if (argc == 2 && args[1] == "--layout-test") {
+#ifdef _DEBUG
+        _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
+#endif
+        return RunLayoutTests();
+    }
     InitFlatThemeGlobal();
 
     // A double-buffered top-level window is what makes partial (child-only)
