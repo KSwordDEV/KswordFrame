@@ -23,16 +23,19 @@ int main() {
 }
 ```
 
-在解决方案资源管理器中展开 **使用示例**，双击 [Showcase.cpp](examples/Showcase.cpp) 查看全部组件调用。文件开头的 [CreateComponentTable](examples/Showcase.cpp#L25) 演示了建表、填充数据、绑定整行和单元格右键菜单。
+在解决方案资源管理器中展开 **使用示例**，先看 [Basic.cpp](examples/Basic.cpp)。它用一个 `main()` 演示填写姓名、选择场次、勾选午餐、点击报名、更新进度和表格、右键查看姓名。打开 [Basic.vcxproj](examples/Basic.vcxproj) 按 **F5** 即可运行。
 
-示例独立于主程序。打开 [examples/Showcase.vcxproj](examples/Showcase.vcxproj)，按 **F5** 运行完整示例。参照[中文组件索引](examples/README.md)可直接跳到每个页签的实现。
+需要更多控件时，查看 [Showcase.cpp](examples/Showcase.cpp) 或按[中文组件索引](examples/README.md)查找。打开 [Showcase.vcxproj](examples/Showcase.vcxproj) 按 **F5** 运行完整示例。
 
 主窗口默认在鼠标所在显示器的工作区居中，子表单和对话框默认在当前窗口中央打开。使用自绘标题栏时，在窗口尺寸确定后、首次 `show()` 前可调用 `KCenterWindow(window)` 重新居中。弹层的 `(0, 0)` 表示自动定位，其他屏幕坐标会在越界时移回工作区。
 
 `KForm` 自动初始化主题、安装自绘标题栏、安排控件并管理其生命周期。默认宽度为 420 个逻辑像素，可用 `KForm form("Demo", 520)` 调整。高度由内容决定，放不下时自动垂直滚动。控件按添加顺序从上到下排列，适合输入、选项、按钮和单行结果。需要多列或嵌套布局时可以使用下文的布局类。
 
 - `form.input(label, initial)` 返回输入框，用 `value()` 读取文本。标签和初始值都可省略。
+- `form.choice("场次", { "上午", "下午" })` 创建下拉框，默认选中第一项，调用 `text()` 读取选项文字。
 - `form.checkBox(label, checked)` 返回复选框，默认未选中。
+- `form.progress(10)` 创建最大值为 10 的进度条，用 `value(3)` 设置到 30%。省略参数时最大值为 100。
+- `form.table({ "姓名", "场次" })` 创建表格。用 `add_row({ "小王", "上午" })` 追加一行，用 `add_menu_item` 给所有行添加右键操作。
 - `form.text(value)` 返回单行文本，用 `setText()` 更新。文字过长时会被裁剪。
 - `form.button(label, callback)` 接受无参 lambda。控件指针由表单管理，请勿手动释放或在表单销毁后访问。
 - `form.run()` 显示窗口并运行事件循环。应用已有 FLTK 事件循环时用 `form.show()`，并保持表单对象存活。可用 `form.close()` 隐藏窗口。

@@ -1,0 +1,132 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{70da95e8-621c-4082-8073-3ff9617e5627}</ProjectGuid>
+    <RootNamespace>Basic</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'!='Debug'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(OutDir)obj\$(ProjectName)\</IntDir>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)..</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <Import Project="..\KswordFrame3.0\KswordGUI.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences Condition="'$(Configuration)'=='Release'">true</OptimizeReferences>
+      <EnableCOMDATFolding Condition="'$(Configuration)'=='Release'">true</EnableCOMDATFolding>
+      <SubSystem>Windows</SubSystem>
+      <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Basic.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KDataView.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KDock.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KForm.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KIcon.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KImage.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KLayout.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KNavigation.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KOverlay.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KTable.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KTheme.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KTitleBar.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KVisual.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KWidgetFactories.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordGUI\KWidgets.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KGeometry.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KJson.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KObject.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KSettings.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KString.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordHelper\KVariant.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\AdminState.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\Common.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\KLog.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ksword.cpp" />
+    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KDataView.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KDock.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KFLTK.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KForm.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KIcon.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KImage.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KLayout.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KNavigation.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KOverlay.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KTheme.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KTitleBar.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KVisual.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordGUI\KWidgets.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KGeometry.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KJson.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KObject.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KSettings.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KSignal.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KString.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KswordHelper.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordHelper\KVariant.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\AdminState.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Common.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\KLog.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ksword.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.h" />
+    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Win32.h" />
+    <ClInclude Include="..\KswordFrame3.0\resource.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="..\KswordFrame3.0\KswordFrame3.0.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\KswordFrame3.0\Resources\app_logo.png" />
+    <Image Include="..\KswordFrame3.0\Resources\app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\KswordFrame3.0\KswordGUI.props" />
+    <None Include="..\KswordFrame3.0\KswordHelper\README.md" />
+    <None Include="..\KswordFrame3.0\KswordWinAPICore\LICENSE.KSword" />
+    <None Include="..\KswordFrame3.0\Resources\KSwordCaption.rgba" />
+    <None Include="..\KswordFrame3.0\Resources\KSwordLogo.rgba" />
+    <None Include="README.md" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
