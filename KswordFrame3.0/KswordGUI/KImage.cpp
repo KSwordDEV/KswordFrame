@@ -1,13 +1,19 @@
 #include "KImage.h"
 
+#include "Fl_BMP_Image.H"
 #include "Fl_Image.H"
+#include "Fl_JPEG_Image.H"
+#include "Fl_RGB_Image.H"
 #include "Fl_Shared_Image.H"
+#include "fl_utf8.h"
 
-#include <fstream>
+#include <cstdio>
+#include <cctype>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <sstream>
+#include <vector>
 
 // Cache entries own one FLTK shared-image reference and keep failed-load state.
 struct KImageResourceCacheEntry {
@@ -68,10 +74,113 @@ void RegisterFltkImageHandlers() {
     });
 }
 
+std::string FltkFailureText(int code);
+
 // CanReadFile checks basic file accessibility before FLTK tries to decode it.
+// FLTK file APIs use UTF-8 paths on Windows, unlike std::ifstream(char*), so
+// use fl_fopen() here to avoid rejecting valid paths that contain CJK text.
 bool CanReadFile(const std::string& path) {
-    std::ifstream file(path.c_str(), std::ios::binary);
-    return file.good();
+    FILE* file = fl_fopen(path.c_str(), "rb");
+    if (!file) {
+        return false;
+    }
+    std::fclose(file);
+    return true;
+}
+
+bool HasSuffixNoCase(const std::string& value, const char* suffix) {
+    if (!suffix) {
+        return false;
+    }
+    const std::string tail(suffix);
+    if (value.size() < tail.size()) {
+        return false;
+    }
+    const std::size_t offset = value.size() - tail.size();
+    for (std::size_t i = 0; i < tail.size(); ++i) {
+        const unsigned char a = static_cast<unsigned char>(value[offset + i]);
+        const unsigned char b = static_cast<unsigned char>(tail[i]);
+        if (std::tolower(a) != std::tolower(b)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<unsigned char> ReadFileBytesUtf8(const std::string& path) {
+    std::vector<unsigned char> data;
+    FILE* file = fl_fopen(path.c_str(), "rb");
+    if (!file) {
+        return data;
+    }
+
+    if (std::fseek(file, 0, SEEK_END) != 0) {
+        std::fclose(file);
+        return data;
+    }
+    const long size = std::ftell(file);
+    if (size <= 0 || std::fseek(file, 0, SEEK_SET) != 0) {
+        std::fclose(file);
+        return data;
+    }
+
+    data.resize(static_cast<std::size_t>(size));
+    const std::size_t read = std::fread(data.data(), 1, data.size(), file);
+    std::fclose(file);
+    if (read != data.size()) {
+        data.clear();
+    }
+    return data;
+}
+
+// LoadSharedImageFromMemory is a Windows/Unicode-path fallback for formats that
+// FLTK exposes memory constructors for. The preview pipeline writes JPEG files,
+// so this prevents a valid UTF-8 path from failing if a lower FLTK loader still
+// takes the narrow CRT fopen() path internally.
+Fl_Shared_Image* LoadSharedImageFromMemory(const std::string& path, std::string* error) {
+    if (!HasSuffixNoCase(path, ".jpg") && !HasSuffixNoCase(path, ".jpeg") && !HasSuffixNoCase(path, ".bmp")) {
+        if (error) {
+            *error = "No memory-loader fallback for this image extension.";
+        }
+        return nullptr;
+    }
+
+    const std::vector<unsigned char> data = ReadFileBytesUtf8(path);
+    if (data.empty()) {
+        if (error) {
+            *error = "Could not read image bytes through UTF-8 path.";
+        }
+        return nullptr;
+    }
+
+    std::unique_ptr<Fl_RGB_Image> decoded;
+    if (HasSuffixNoCase(path, ".jpg") || HasSuffixNoCase(path, ".jpeg")) {
+        decoded.reset(new Fl_JPEG_Image(path.c_str(), data.data(), static_cast<int>(data.size())));
+    }
+    else {
+        decoded.reset(new Fl_BMP_Image(path.c_str(), data.data(), static_cast<long>(data.size())));
+    }
+
+    if (!decoded) {
+        if (error) {
+            *error = "FLTK memory image constructor returned null.";
+        }
+        return nullptr;
+    }
+    if (decoded->fail() != 0) {
+        if (error) {
+            *error = FltkFailureText(decoded->fail());
+        }
+        return nullptr;
+    }
+    if (decoded->w() <= 0 || decoded->h() <= 0) {
+        if (error) {
+            *error = "Image memory decode produced invalid dimensions.";
+        }
+        return nullptr;
+    }
+
+    return Fl_Shared_Image::get(decoded.release(), 1);
 }
 
 // FltkFailureText converts FLTK image error codes into stable user-facing text.
@@ -116,16 +225,30 @@ std::shared_ptr<KImageResourceCacheEntry> LoadEntry(const std::string& path) {
     RegisterFltkImageHandlers();
 
     Fl_Shared_Image* image = Fl_Shared_Image::get(path.c_str());
+    std::string primary_error;
     if (!image) {
-        return MakeFailureEntry(path, "FLTK could not load image file: " + path);
+        primary_error = "FLTK could not load image file by path.";
+    }
+    else {
+        // FLTK can return an image object with a failure code; release that reference.
+        const int load_error = image->fail();
+        if (load_error != 0) {
+            primary_error = FltkFailureText(load_error);
+            image->release();
+            image = nullptr;
+        }
     }
 
-    // FLTK can return an image object with a failure code; release that reference.
-    const int load_error = image->fail();
-    if (load_error != 0) {
-        std::string error = FltkFailureText(load_error) + " Path: " + path;
-        image->release();
-        return MakeFailureEntry(path, error);
+    if (!image) {
+        std::string fallback_error;
+        image = LoadSharedImageFromMemory(path, &fallback_error);
+        if (!image) {
+            std::string error = primary_error.empty() ? "FLTK could not load image file." : primary_error;
+            if (!fallback_error.empty()) {
+                error += " Fallback: " + fallback_error;
+            }
+            return MakeFailureEntry(path, error + " Path: " + path);
+        }
     }
 
     // Zero-sized images are not drawable in this GUI layer and are treated as invalid.

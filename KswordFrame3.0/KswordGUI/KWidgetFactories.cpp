@@ -1,6 +1,7 @@
 #include "KWidgets.h"
 #include "KTitleBar.h"
 
+#include "Fl.H"
 #include "Fl_Window.H"
 #include "Fl_Double_Window.H"
 #include "fl_draw.H"
@@ -65,6 +66,95 @@ void PopupMenuItemCallback(Fl_Widget* widget, void* data) {
     }
     state->selected = binding->index;
     state->window->hide();
+}
+
+// IsUsableMessageOwner returns true for a visible top-level window that can be
+// used as the owner rectangle for transient dialogs. Iconified windows are
+// shown but not visible in FLTK, so they are intentionally ignored.
+bool IsUsableMessageOwner(Fl_Window* window) {
+    return window && window->shown() && window->visible();
+}
+
+// TopWindowFromWidget resolves an arbitrary focused/hovered widget to its
+// visible top-level window, which is the best owner for parentless message APIs.
+Fl_Window* TopWindowFromWidget(Fl_Widget* widget) {
+    if (!widget) {
+        return nullptr;
+    }
+
+    Fl_Window* top = widget->top_window();
+    return top ? top : widget->window();
+}
+
+// Message dialogs are parentless for API compatibility, so infer the best owner
+// from current FLTK interaction state and then fall back to the first visible
+// application window. This keeps KShowMessage() centered over the window that
+// triggered it instead of appearing at the process/default top-left position.
+Fl_Window* BestMessageOwnerWindow() {
+    Fl_Window* owner = TopWindowFromWidget(Fl::focus());
+    if (IsUsableMessageOwner(owner)) {
+        return owner;
+    }
+
+    owner = TopWindowFromWidget(Fl::belowmouse());
+    if (IsUsableMessageOwner(owner)) {
+        return owner;
+    }
+
+    owner = Fl::modal();
+    if (IsUsableMessageOwner(owner)) {
+        return owner;
+    }
+
+    owner = Fl::grab();
+    if (IsUsableMessageOwner(owner)) {
+        return owner;
+    }
+
+    for (Fl_Window* window = Fl::first_window(); window; window = Fl::next_window(window)) {
+        if (IsUsableMessageOwner(window)) {
+            return window;
+        }
+    }
+    return nullptr;
+}
+
+void ClampToScreen(int& x, int& y, int w, int h, int probe_x, int probe_y) {
+    int screen_x = 0;
+    int screen_y = 0;
+    int screen_w = 0;
+    int screen_h = 0;
+    Fl::screen_xywh(screen_x, screen_y, screen_w, screen_h, probe_x, probe_y);
+    if (screen_w <= 0 || screen_h <= 0) {
+        return;
+    }
+    x = std::max(screen_x, std::min(x, screen_x + std::max(0, screen_w - w)));
+    y = std::max(screen_y, std::min(y, screen_y + std::max(0, screen_h - h)));
+}
+
+void CenterDialogForKShowMessage(Fl_Window& dialog) {
+    if (Fl_Window* owner = BestMessageOwnerWindow()) {
+        const int center_x = owner->x_root() + owner->w() / 2;
+        const int center_y = owner->y_root() + owner->h() / 2;
+        int target_x = center_x - dialog.w() / 2;
+        int target_y = center_y - dialog.h() / 2;
+        ClampToScreen(target_x, target_y, dialog.w(), dialog.h(), center_x, center_y);
+        dialog.position(target_x, target_y);
+        return;
+    }
+
+    int probe_x = 0;
+    int probe_y = 0;
+    Fl::get_mouse(probe_x, probe_y);
+    int screen_x = 0;
+    int screen_y = 0;
+    int screen_w = 0;
+    int screen_h = 0;
+    Fl::screen_xywh(screen_x, screen_y, screen_w, screen_h, probe_x, probe_y);
+    int target_x = screen_x + (screen_w - dialog.w()) / 2;
+    int target_y = screen_y + (screen_h - dialog.h()) / 2;
+    ClampToScreen(target_x, target_y, dialog.w(), dialog.h(), probe_x, probe_y);
+    dialog.position(target_x, target_y);
 }
 }
 
@@ -421,16 +511,23 @@ void KShowMessage(const char* title, const char* message) {
     // once it is destroyed the manager would keep a dangling pointer. Apply the
     // current theme once instead of routing through SetWindowStyle().
     KThemeManager::instance().ApplyTo(&dialog);
+    const KTheme& theme = KThemeManager::instance().theme();
+    dialog.color(theme.panelBg);
+    dialog.labelcolor(theme.text);
     dialog.redraw();
     dialog.begin();
     KText msg(20, 20, 340, 75, message ? message : "");
-    msg.align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE);
+    msg.box(FL_FLAT_BOX);
+    msg.color(theme.panelBg);
+    msg.labelcolor(theme.text);
+    msg.align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
     KButton ok(140, 115, 100, 34, u8"确定", KBUTTON_HEAVY);
     ok.callback(CloseMessageCallback, &dialog);
     dialog.end();
     // Dialogs use the same custom caption implementation but hide maximize so
     // modal message geometry stays predictable and lightweight.
     KInstallTitleBar(&dialog, KTitleBarStyle::Fade, false);
+    CenterDialogForKShowMessage(dialog);
     dialog.show();
     KApplyWindowIcon(&dialog);
     while (dialog.shown()) {

@@ -346,7 +346,7 @@ void KToolbar::draw() {
 
     // Fill first, then draw a square border so child widgets can align to the one-pixel grid.
     fl_push_clip(x(), y(), w(), h());
-    fl_color(color() == FL_BACKGROUND_COLOR ? theme.controlAltBg : color());
+    fl_color(color() == FL_BACKGROUND_COLOR ? theme.panelBg : color());
     fl_rectf(x(), y(), w(), h());
     DrawSquareBorder(x(), y(), w(), h(), theme.border);
 

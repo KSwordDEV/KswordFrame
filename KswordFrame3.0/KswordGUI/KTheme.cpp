@@ -326,10 +326,10 @@ void KThemeManager::RebuildTheme() {
     theme_.success = MakeColor(34, 197, 94);
 
     if (mode_ == KThemeMode::Light) {
-        theme_.windowBg = MakeColor(246, 247, 249);
+        theme_.windowBg = MakeColor(255, 255, 255);
         theme_.panelBg = MakeColor(255, 255, 255);
         theme_.controlBg = MakeColor(255, 255, 255);
-        theme_.controlAltBg = MakeColor(242, 244, 247);
+        theme_.controlAltBg = MakeColor(255, 255, 255);
         theme_.text = MakeColor(31, 35, 40);
         theme_.mutedText = MakeColor(96, 103, 112);
         theme_.border = MakeColor(210, 214, 220);
@@ -337,10 +337,10 @@ void KThemeManager::RebuildTheme() {
         theme_.pressed = MakeColor(221, 228, 238);
     }
     else {
-        theme_.windowBg = MakeColor(24, 26, 31);
-        theme_.panelBg = MakeColor(31, 34, 40);
-        theme_.controlBg = MakeColor(38, 42, 50);
-        theme_.controlAltBg = MakeColor(45, 50, 60);
+        theme_.windowBg = MakeColor(0, 0, 0);
+        theme_.panelBg = MakeColor(0, 0, 0);
+        theme_.controlBg = MakeColor(0, 0, 0);
+        theme_.controlAltBg = MakeColor(0, 0, 0);
         theme_.text = MakeColor(232, 236, 243);
         theme_.mutedText = MakeColor(157, 166, 179);
         theme_.border = MakeColor(68, 75, 88);

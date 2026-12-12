@@ -291,7 +291,7 @@ void KTable::draw_cell(TableContext context, int R, int C, int X, int Y, int W, 
         char row_label[32] = {};
         std::snprintf(row_label, sizeof(row_label), "%d", R + 1);
         fl_push_clip(X, Y, W, H);
-        fl_color(theme.controlAltBg);
+        fl_color(theme.controlBg);
         fl_rectf(X, Y, W, H);
         DrawTableText(row_label, X + 4, Y, W - 8, H, theme.mutedText, FL_ALIGN_RIGHT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
         DrawCellGrid(X, Y, W, H, theme.border);

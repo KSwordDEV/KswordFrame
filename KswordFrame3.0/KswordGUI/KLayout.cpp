@@ -345,7 +345,7 @@ void KExpander::draw() {
     fl_color(t.panelBg);
     fl_rectf(x(), y(), w(), h());
     DrawBorder(x(), y(), w(), h(), t.border);
-    fl_color(t.controlAltBg);
+    fl_color(t.controlBg);
     fl_rectf(x() + 1, y() + 1, w() - 2, header_height_);
     DrawText(expanded_ ? "-" : "+", x() + 8, y(), 18, header_height_, t.primary, FL_ALIGN_CENTER);
     DrawText(text_, x() + 30, y(), w() - 38, header_height_, t.text, FL_ALIGN_LEFT, kTitleFont);
@@ -374,7 +374,7 @@ void KGroupBox::draw() {
     fl_color(t.panelBg);
     fl_rectf(x(), y(), w(), h());
     DrawBorder(x(), y(), w(), h(), t.border);
-    fl_color(t.controlAltBg);
+    fl_color(t.controlBg);
     fl_rectf(x() + 1, y() + 1, w() - 2, 26);
     DrawText(title_, x() + 10, y() + 1, w() - 20, 26, t.text, FL_ALIGN_LEFT, kTitleFont);
     draw_children();

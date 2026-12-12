@@ -106,7 +106,7 @@ void KKeyValueTable::clear() { rows_.clear(); redraw(); }
 void KKeyValueTable::draw() {
     const KTheme& t = KThemeManager::instance().theme(); const int row_h = 24, split = w() / 2;
     fl_push_clip(x(), y(), w(), h()); fl_color(t.panelBg); fl_rectf(x(), y(), w(), h()); DrawBorder(x(), y(), w(), h(), t.border);
-    fl_color(t.controlAltBg); fl_rectf(x() + 1, y() + 1, w() - 2, row_h); DrawText(key_header_, x() + 8, y(), split - 12, row_h, t.text, FL_ALIGN_LEFT, kTitleFont); DrawText(value_header_, x() + split + 8, y(), w() - split - 16, row_h, t.text, FL_ALIGN_LEFT, kTitleFont);
+    fl_color(t.controlBg); fl_rectf(x() + 1, y() + 1, w() - 2, row_h); DrawText(key_header_, x() + 8, y(), split - 12, row_h, t.text, FL_ALIGN_LEFT, kTitleFont); DrawText(value_header_, x() + split + 8, y(), w() - split - 16, row_h, t.text, FL_ALIGN_LEFT, kTitleFont);
     fl_color(t.border); fl_line(x() + split, y(), x() + split, y() + h()); for (int i = 0; i < static_cast<int>(rows_.size()); ++i) { const int cy = y() + row_h * (i + 1); if (cy >= y() + h()) break; fl_color(i % 2 ? t.controlAltBg : t.controlBg); fl_rectf(x() + 1, cy + 1, w() - 2, row_h - 1); DrawText(rows_[i].key, x() + 8, cy, split - 12, row_h, t.mutedText, FL_ALIGN_LEFT); DrawText(rows_[i].value, x() + split + 8, cy, w() - split - 16, row_h, t.text, FL_ALIGN_LEFT); }
     fl_pop_clip();
 }

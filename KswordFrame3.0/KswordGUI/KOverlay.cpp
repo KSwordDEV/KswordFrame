@@ -71,7 +71,7 @@ void KTooltip::showAt(int root_x, int root_y) { position(root_x, root_y); show()
 
 void KTooltip::draw() {
     const KTheme& t = KThemeManager::instance().theme();
-    fl_push_clip(0, 0, w(), h()); fl_color(t.controlAltBg); fl_rectf(0, 0, w(), h()); DrawBorder(0, 0, w(), h(), t.border);
+    fl_push_clip(0, 0, w(), h()); fl_color(t.panelBg); fl_rectf(0, 0, w(), h()); DrawBorder(0, 0, w(), h(), t.border);
     DrawText(text_, 8, 0, w() - 16, h(), t.text, FL_ALIGN_CENTER); fl_pop_clip();
 }
 
