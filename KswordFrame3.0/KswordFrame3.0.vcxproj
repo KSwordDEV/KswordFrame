@@ -76,13 +76,9 @@
     <ClCompile Include="KswordHelper\KSettings.cpp" />
     <ClCompile Include="KswordHelper\KString.cpp" />
     <ClCompile Include="KswordHelper\KVariant.cpp" />
-    <ClCompile Include="KswordWinAPICore\AdminState.cpp" />
-    <ClCompile Include="KswordWinAPICore\Common.cpp" />
-    <ClCompile Include="KswordWinAPICore\KLog.cpp" />
-    <ClCompile Include="KswordWinAPICore\ksword.cpp" />
-    <ClCompile Include="KswordWinAPICore\ModulePath.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="KswordCore.h" />
     <ClInclude Include="KswordGUI.h" />
     <ClInclude Include="KswordGUI\KDataView.h" />
     <ClInclude Include="KswordGUI\KDock.h" />
@@ -105,12 +101,6 @@
     <ClInclude Include="KswordHelper\KString.h" />
     <ClInclude Include="KswordHelper\KswordHelper.h" />
     <ClInclude Include="KswordHelper\KVariant.h" />
-    <ClInclude Include="KswordWinAPICore\AdminState.h" />
-    <ClInclude Include="KswordWinAPICore\Common.h" />
-    <ClInclude Include="KswordWinAPICore\KLog.h" />
-    <ClInclude Include="KswordWinAPICore\ksword.h" />
-    <ClInclude Include="KswordWinAPICore\ModulePath.h" />
-    <ClInclude Include="KswordWinAPICore\Win32.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
@@ -3447,9 +3437,13 @@
     <None Include="KswordGUI\Icon\zodiac\Virgo_fill.svg" />
     <None Include="KswordGUI\Icon\zodiac\Virgo_line.svg" />
     <None Include="KswordHelper\README.md" />
-    <None Include="KswordWinAPICore\LICENSE.KSword" />
     <None Include="Resources\KSwordCaption.rgba" />
     <None Include="Resources\KSwordLogo.rgba" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="KswordWinAPICore\KswordCore.vcxproj">
+      <Project>{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

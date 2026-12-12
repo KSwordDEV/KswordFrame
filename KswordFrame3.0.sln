@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36915.13 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "KswordFrame3.0", "KswordFrame3.0\KswordFrame3.0.vcxproj", "{475E4426-6ED8-4231-9431-DF92B976691F}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "KswordCore", "KswordFrame3.0\KswordWinAPICore\KswordCore.vcxproj", "{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "使用示例", "使用示例", "{09FE3498-DF12-4C49-96D0-9F12F7F6F58A}"
 	ProjectSection(SolutionItems) = preProject
 		examples\Basic.cpp = examples\Basic.cpp
@@ -28,6 +30,14 @@ Global
 		{475E4426-6ED8-4231-9431-DF92B976691F}.Release|x64.Build.0 = Release|x64
 		{475E4426-6ED8-4231-9431-DF92B976691F}.Release|x86.ActiveCfg = Release|Win32
 		{475E4426-6ED8-4231-9431-DF92B976691F}.Release|x86.Build.0 = Release|Win32
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Debug|x64.ActiveCfg = Debug|x64
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Debug|x64.Build.0 = Debug|x64
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Debug|x86.ActiveCfg = Debug|Win32
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Debug|x86.Build.0 = Debug|Win32
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Release|x64.ActiveCfg = Release|x64
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Release|x64.Build.0 = Release|x64
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Release|x86.ActiveCfg = Release|Win32
+		{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

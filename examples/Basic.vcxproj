@@ -76,13 +76,9 @@
     <ClCompile Include="..\KswordFrame3.0\KswordHelper\KSettings.cpp" />
     <ClCompile Include="..\KswordFrame3.0\KswordHelper\KString.cpp" />
     <ClCompile Include="..\KswordFrame3.0\KswordHelper\KVariant.cpp" />
-    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\AdminState.cpp" />
-    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\Common.cpp" />
-    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\KLog.cpp" />
-    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ksword.cpp" />
-    <ClCompile Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\KswordFrame3.0\KswordCore.h" />
     <ClInclude Include="..\KswordFrame3.0\KswordGUI.h" />
     <ClInclude Include="..\KswordFrame3.0\KswordGUI\KDataView.h" />
     <ClInclude Include="..\KswordFrame3.0\KswordGUI\KDock.h" />
@@ -105,12 +101,6 @@
     <ClInclude Include="..\KswordFrame3.0\KswordHelper\KString.h" />
     <ClInclude Include="..\KswordFrame3.0\KswordHelper\KswordHelper.h" />
     <ClInclude Include="..\KswordFrame3.0\KswordHelper\KVariant.h" />
-    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\AdminState.h" />
-    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Common.h" />
-    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\KLog.h" />
-    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ksword.h" />
-    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\ModulePath.h" />
-    <ClInclude Include="..\KswordFrame3.0\KswordWinAPICore\Win32.h" />
     <ClInclude Include="..\KswordFrame3.0\resource.h" />
   </ItemGroup>
   <ItemGroup>
@@ -123,10 +113,14 @@
   <ItemGroup>
     <None Include="..\KswordFrame3.0\KswordGUI.props" />
     <None Include="..\KswordFrame3.0\KswordHelper\README.md" />
-    <None Include="..\KswordFrame3.0\KswordWinAPICore\LICENSE.KSword" />
     <None Include="..\KswordFrame3.0\Resources\KSwordCaption.rgba" />
     <None Include="..\KswordFrame3.0\Resources\KSwordLogo.rgba" />
     <None Include="README.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\KswordFrame3.0\KswordWinAPICore\KswordCore.vcxproj">
+      <Project>{3B59FAAA-BB34-4CE4-B4A5-13D14B5C4401}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
